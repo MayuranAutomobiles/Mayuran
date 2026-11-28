@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#123b63">
+<title>Mayuran Automobiles | Service Manager</title>
+<style>
+:root{--navy:#123b63;--blue:#1769aa;--bg:#f3f6fa;--ink:#172536;--muted:#687789;--line:#dce4ed;--green:#16845b;--orange:#c47a12;--red:#c43d45;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Arial,Helvetica,sans-serif}
+header{background:linear-gradient(120deg,#102f50,#1769aa);color:#fff;padding:18px 20px}
+.head{max-width:1200px;margin:auto;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font-size:22px;margin:0 0 3px}.sub{opacity:.85;font-size:12px}
+.wrap{max-width:1200px;margin:18px auto;padding:0 14px}
+nav{display:flex;gap:7px;overflow:auto;margin-bottom:15px}
+nav button,.btn{border:0;border-radius:8px;padding:10px 13px;background:#e4ebf3;color:var(--navy);font-weight:700;cursor:pointer;white-space:nowrap}
+nav button.active,.btn.primary{background:var(--blue);color:white}
+.btn.danger{background:#fff0f0;color:var(--red)}.btn.small{padding:6px 9px;font-size:12px}
+.panel{display:none}.panel.active{display:block}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:15px}
+.card,.box{background:white;border:1px solid var(--line);border-radius:12px;padding:15px;box-shadow:0 2px 8px #193b5a0a}
+.metric{font-size:27px;font-weight:800;margin-top:5px}.muted{color:var(--muted)}.green{color:var(--green)}.orange{color:var(--orange)}.red{color:var(--red)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+h2{font-size:18px;margin:0 0 13px}h3{font-size:15px;margin:0 0 10px}
+form .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:block;font-weight:700;font-size:12px;color:#415166;margin-bottom:4px}
+input,select,textarea{width:100%;border:1px solid #ccd7e2;border-radius:7px;padding:10px;font:inherit;background:#fff;color:var(--ink)}
+textarea{min-height:70px;resize:vertical}.full{grid-column:1/-1}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+table{width:100%;border-collapse:collapse;min-width:680px}th,td{padding:10px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:12px;color:#526477;background:#f7f9fc}
+.table-wrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:10px}
+.tag{display:inline-block;border-radius:20px;padding:3px 8px;font-size:11px;font-weight:700;background:#eaf0f6;color:#44576b}
+.tag.due{background:#fff3dc;color:#9a6100}.tag.overdue{background:#ffebec;color:#b52f38}.tag.ok{background:#e5f6ef;color:#13734e}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.toolbar input{max-width:300px}.note{background:#eef6ff;border-left:4px solid var(--blue);padding:10px 12px;border-radius:6px;color:#35516c;margin-bottom:13px}
+.empty{text-align:center;padding:25px;color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:25px}
+
+/* Login Screen Styles */
+#authScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#0d253f,#1769aa)}
+.auth-card{background:#fff;width:100%;max-width:420px;border-radius:14px;padding:28px;box-shadow:0 12px 32px rgba(0,0,0,0.22)}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#eef3f8;padding:4px;border-radius:9px;margin:16px 0}
+.auth-tabs button{border:0;background:transparent;padding:9px;border-radius:7px;font-weight:700;color:var(--muted);cursor:pointer}
+.auth-tabs button.active{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(0,0,0,0.08)}
+.auth-msg{font-size:12px;padding:9px 11px;border-radius:7px;margin-top:12px;display:none}
+.auth-msg.err{display:block;background:#ffebec;color:#b52f38;border:1px solid #f5c2c7}
+.auth-msg.ok{display:block;background:#e5f6ef;color:#13734e;border:1px solid #badbcc}
+.user-pill{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.14);padding:6px 12px;border-radius:20px;font-size:12px}
+.sync-dot{width:8px;height:8px;border-radius:50%;background:#4ade80;display:inline-block}
+.hidden{display:none!important}
+
+@media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}form .fields{grid-template-columns:1fr}.full{grid-column:auto}.metric{font-size:23px}header{padding:15px}}
+@media print{header,nav,.no-print,footer{display:none!important}.panel{display:block!important}.box,.card{box-shadow:none}.wrap{max-width:none}}
+</style>
+</head>
+<body>
+
+<!-- 1. LOGIN / CREATE ACCOUNT SCREEN -->
+<div id="authScreen">
+  <div class="auth-card">
+    <h1 style="color:var(--navy);font-size:22px;margin:0">Mayuran Automobiles</h1>
+    <div class="muted" style="font-size:13px;margin-top:2px">EV Bike Sales &amp; Service Manager</div>
+
+    <div class="auth-tabs">
+      <button type="button" id="tabLogin" class="active">Sign In</button>
+      <button type="button" id="tabSignup">Create Account</button>
+    </div>
+
+    <form id="authForm">
+      <div style="margin-bottom:12px">
+        <label for="authEmail">Email Address *</label>
+        <input id="authEmail" type="email" required placeholder="staff@mayuranauto.com" autocomplete="email">
+      </div>
+      <div style="margin-bottom:14px">
+        <label for="authPass">Password * (min 6 characters)</label>
+        <input id="authPass" type="password" required minlength="6" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <button class="btn primary" type="submit" id="authSubmitBtn" style="width:100%;padding:12px;font-size:14px">Sign In to Dashboard</button>
+      <div id="authMessage" class="auth-msg"></div>
+    </form>
+
+    <div class="muted" style="font-size:11px;margin-top:16px;text-align:center">
+      Connected directly to your Firebase Authentication &amp; Firestore project.
+    </div>
+  </div>
+</div>
+
+<!-- 2. MAIN APPLICATION SCREEN (Hidden until logged in) -->
+<div id="appScreen" class="hidden">
+  <header>
+    <div class="head">
+      <div>
+        <h1>Mayuran Automobiles</h1>
+        <div class="sub">EV Bike Sales &amp; Service Follow-up Manager</div>
+      </div>
+      <div class="user-pill no-print">
+        <span class="sync-dot" title="Connected to Firebase"></span>
+        <span id="currentUserEmail">Loading...</span>
+        <button class="btn small" id="logoutBtn" style="background:#fff;color:var(--navy);padding:4px 10px">Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <nav class="no-print">
+      <button class="active" data-tab="dashboard">Dashboard</button>
+      <button data-tab="customers">Customer &amp; Vehicle</button>
+      <button data-tab="service">Add Service</button>
+      <button data-tab="followup">Due Follow-up</button>
+      <button data-tab="reports">Reports &amp; Backup</button>
+    </nav>
+
+    <section id="dashboard" class="panel active">
+      <div class="cards">
+        <div class="card"><div class="muted">Total Vehicles</div><div class="metric" id="mVehicles">0</div></div>
+        <div class="card"><div class="muted">Service Due</div><div class="metric orange" id="mDue">0</div></div>
+        <div class="card"><div class="muted">Overdue</div><div class="metric red" id="mOver">0</div></div>
+        <div class="card"><div class="muted">Service Records</div><div class="metric" id="mServices">0</div></div>
+      </div>
+      <div class="grid2">
+        <div class="box"><h2>Service reminders</h2><div id="dashDue" class="muted">No reminders.</div></div>
+        <div class="box"><h2>Service interval</h2><p><b>First service:</b> At 500 km or 3 months from delivery, whichever comes first.</p><p><b>Next services:</b> Every 3,000 km or 3 months from the previous service, whichever comes first.</p><p class="muted">You can edit the service interval in the vehicle record if your model has a different schedule.</p></div>
+      </div>
+    </section>
+
+    <section id="customers" class="panel">
+      <div class="grid2">
+        <div class="box"><h2 id="customerFormTitle">Register Customer &amp; Vehicle</h2>
+          <form id="customerForm"><input type="hidden" id="editCustomerId">
+            <div class="fields">
+              <div><label>Customer name *</label><input id="cName" required></div><div><label>Mobile number *</label><input id="cPhone" required inputmode="tel"></div>
+              <div><label>Vehicle model</label><input id="cModel" placeholder="EV bike model"></div><div><label>Delivery date *</label><input id="cDelivery" type="date" required></div>
+              <div><label>Chassis number *</label><input id="cChassis" required></div><div><label>Motor number *</label><input id="cMotor" required></div>
+              <div><label>Battery number</label><input id="cBattery"></div><div><label>Charger number</label><input id="cCharger"></div>
+              <div><label>Registration number (optional / editable)</label><input id="cReg"></div><div><label>Current odometer (km)</label><input id="cOdo" type="number" min="0" value="0"></div>
+              <div><label>First service target (km)</label><input id="cFirstKm" type="number" min="1" value="500"></div><div><label>Next service interval (km)</label><input id="cIntervalKm" type="number" min="1" value="3000"></div>
+              <div><label>Service interval (months)</label><input id="cIntervalMonths" type="number" min="1" value="3"></div><div><label>Last service date (if already serviced)</label><input id="cLastDate" type="date"></div>
+              <div><label>Last service odometer (km)</label><input id="cLastOdo" type="number" min="0" placeholder="Leave blank if not serviced"></div>
+              <div class="full"><label>Address / Notes</label><textarea id="cNotes"></textarea></div>
+            </div>
+            <div class="actions"><button class="btn primary" type="submit">Save Vehicle</button><button class="btn" type="button" id="clearCustomer">Clear</button></div>
+          </form>
+        </div>
+        <div class="box"><h2>Vehicle records</h2><div class="toolbar"><input id="customerSearch" placeholder="Search name, mobile, chassis, motor..."></div><div id="customerTable"></div></div>
+      </div>
+    </section>
+
+    <section id="service" class="panel">
+      <div class="grid2">
+        <div class="box"><h2>Add Service Record</h2>
+          <form id="serviceForm"><div class="fields">
+            <div class="full"><label>Select vehicle *</label><select id="sVehicle" required><option value="">Select customer / vehicle</option></select></div>
+            <div><label>Service date *</label><input id="sDate" type="date" required></div><div><label>Odometer reading (km) *</label><input id="sOdo" type="number" min="0" required></div>
+            <div><label>Service type</label><select id="sType"><option>First Service</option><option>Periodic Service</option><option>General Check-up</option><option>Repair</option><option>Warranty</option></select></div>
+            <div><label>Amount (₹)</label><input id="sAmount" type="number" min="0" value="0"></div>
+            <div class="full"><label>Work / Parts / Remarks</label><textarea id="sRemarks"></textarea></div>
+          </div><div class="actions"><button class="btn primary" type="submit">Save Service</button></div></form>
+        </div>
+        <div class="box"><h2>Recent service history</h2><div id="recentServices" class="muted">No service records yet.</div></div>
+      </div>
+    </section>
+
+    <section id="followup" class="panel">
+      <div class="box"><h2>Service Due &amp; Overdue Follow-up</h2><div class="note">Due is calculated using whichever comes first: the next kilometre target or the next service date. Update the odometer in the vehicle record to refresh reminders.</div>
+      <div class="toolbar"><input id="followSearch" placeholder="Search customer / mobile / vehicle"><button class="btn" onclick="window.print()">Print follow-up list</button></div><div id="followTable"></div></div>
+    </section>
+
+    <section id="reports" class="panel">
+      <div class="box"><h2>Reports &amp; Data Backup</h2><p class="muted">Your data is automatically synced to your Firebase Cloud Firestore account. You can also export to Excel (CSV) or download/restore JSON backups.</p>
+      <div class="actions no-print"><button class="btn primary" id="exportVehicles">Export Vehicles (CSV)</button><button class="btn primary" id="exportServices">Export Service History (CSV)</button><button class="btn" id="backup">Download Full Backup (JSON)</button><label class="btn" for="restoreFile" style="cursor:pointer">Restore Backup to Firebase (JSON)</label><input id="restoreFile" type="file" accept=".json,application/json" hidden></div>
+      <div id="reportSummary" style="margin-top:16px"></div>
+      </div>
+    </section>
+
+    <footer>Mayuran Automobiles • Service Follow-up Software • Synced with Firebase Cloud</footer>
+  </div>
+</div>
+
+<!-- FIREBASE SDK & APPLICATION LOGIC -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+  import {
+    getAuth,
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+    onAuthStateChanged,
+    signOut
+  } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+  import {
+    getFirestore,
+    collection,
+    doc,
+    setDoc,
+    deleteDoc,
+    onSnapshot
+  } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+  // =========================================================================
+  // PASTE YOUR EXISTING FIREBASE PROJECT CONFIGURATION OBJECT HERE:
+  // =========================================================================
+  
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyAVOvOxbEOvVU0oWEpqt9LrCgngnc0Gt4k",
+  authDomain: "mayuran-automobiles-2e917.firebaseapp.com",
+  projectId: "mayuran-automobiles-2e917",
+  storageBucket: "mayuran-automobiles-2e917.firebasestorage.app",
+  messagingSenderId: "669232749320",
+  appId: "1:669232749320:web:edd07b0a1481426f2a2abd",
+  measurementId: "G-425BN83KYK"
+};
+  // =========================================================================
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const firestore = getFirestore(app);
+
+  let currentUser = null;
+  let unsubVehicles = null;
+  let unsubServices = null;
+  let db = { vehicles: [], services: [] };
+  let isSignupMode = false;
+
+  const $ = id => document.getElementById(id);
+  const today = () => new Date().toISOString().slice(0, 10);
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // --- AUTHENTICATION UI & HANDLERS ---
+  function showAuthMsg(text, isError = true) {
+    const el = $('authMessage');
+    el.textContent = text;
+    el.className = 'auth-msg ' + (isError ? 'err' : 'ok');
+  }
+
+  $('tabLogin').onclick = () => {
+    isSignupMode = false;
+    $('tabLogin').classList.add('active');
+    $('tabSignup').classList.remove('active');
+    $('authSubmitBtn').textContent = 'Sign In to Dashboard';
+    $('authMessage').className = 'auth-msg';
+  };
+
+  $('tabSignup').onclick = () => {
+    isSignupMode = true;
+    $('tabSignup').classList.add('active');
+    $('tabLogin').classList.remove('active');
+    $('authSubmitBtn').textContent = 'Create Account in Firebase';
+    $('authMessage').className = 'auth-msg';
+  };
+
+  $('authForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = $('authEmail').value.trim();
+    const pass = $('authPass').value;
+    const btn = $('authSubmitBtn');
+    btn.disabled = true;
+
+    try {
+      if (isSignupMode) {
+        await createUserWithEmailAndPassword(auth, email, pass);
+        showAuthMsg('Account created! Connecting to dashboard...', false);
+      } else {
+        await signInWithEmailAndPassword(auth, email, pass);
+      }
+    } catch (err) {
+      let msg = err.message;
+      if (err.code === 'auth/email-already-in-use') msg = 'This email is already registered. Switch to Sign In.';
+      else if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') msg = 'Invalid email or password.';
+      else if (err.code === 'auth/invalid-api-key') msg = 'Invalid Firebase API Key. Check firebaseConfig in the HTML file.';
+      else if (err.code === 'auth/operation-not-allowed') msg = 'Enable Email/Password sign-in in your Firebase Console → Authentication.';
+      showAuthMsg(msg, true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('logoutBtn').onclick = () => signOut(auth);
+
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+      currentUser = user;
+      $('currentUserEmail').textContent = user.email;
+      $('authScreen').classList.add('hidden');
+      $('appScreen').classList.remove('hidden');
+      startRealtimeSync(user.uid);
+    } else {
+      currentUser = null;
+      if (unsubVehicles) unsubVehicles();
+      if (unsubServices) unsubServices();
+      db = { vehicles: [], services: [] };
+      $('appScreen').classList.add('hidden');
+      $('authScreen').classList.remove('hidden');
+    }
+  });
+
+  // --- REALTIME FIRESTORE SYNC ---
+  function startRealtimeSync(userId) {
+    const vehiclesCol = collection(firestore, 'users', userId, 'vehicles');
+    const servicesCol = collection(firestore, 'users', userId, 'services');
+
+    unsubVehicles = onSnapshot(vehiclesCol, (snap) => {
+      db.vehicles = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      render();
+    }, (err) => {
+      console.error('Firestore vehicles error:', err);
+      alert('Firestore read error: Check your Firestore security rules in Firebase Console.');
+    });
+
+    unsubServices = onSnapshot(servicesCol, (snap) => {
+      db.services = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      render();
+    });
+  }
+
+  // --- SERVICE CALCULATIONS & RENDERING ---
+  function addMonths(date, months) {
+    let d = new Date(date + 'T12:00:00');
+    let day = d.getDate();
+    d.setMonth(d.getMonth() + Number(months));
+    if (d.getDate() < day) d.setDate(0);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function dueInfo(v) {
+    let services = db.services
+      .filter(s => s.vehicleId === v.id)
+      .sort((a, b) => b.date.localeCompare(a.date) || Number(b.odo) - Number(a.odo));
+    let last = services[0];
+    if (last) {
+      let km = Number(last.odo) + Number(v.intervalKm || 3000),
+          date = addMonths(last.date, Number(v.intervalMonths || 3));
+      return { km, date, base: 'Last service', last };
+    }
+    let km = Number(v.firstKm || 500),
+        date = addMonths(v.deliveryDate, 3);
+    return { km, date, base: 'Delivery', last: null };
+  }
+
+  function status(v) {
+    let d = dueInfo(v), odo = Number(v.odo || 0), now = today();
+    let kmOver = odo >= d.km, dateOver = now >= d.date;
+    let overdue = odo > d.km || now > d.date;
+    let due = kmOver || dateOver;
+    return { ...d, overdue, due, remainingKm: d.km - odo, remainingDays: Math.ceil((new Date(d.date + 'T00:00:00') - new Date(now + 'T00:00:00')) / 86400000) };
+  }
+
+  function statusTag(v) {
+    let s = status(v);
+    if (s.overdue) return '<span class="tag overdue">OVERDUE</span>';
+    if (s.due) return '<span class="tag due">DUE NOW</span>';
+    return '<span class="tag ok">UPCOMING</span>';
+  }
+
+  function vehicleName(v) {
+    return `${v.name} • ${v.model || 'EV Bike'} • ${v.phone}`;
+  }
+
+  function render() {
+    $('mVehicles').textContent = db.vehicles.length;
+    $('mServices').textContent = db.services.length;
+    let due = db.vehicles.filter(v => status(v).due && !status(v).overdue).length,
+        over = db.vehicles.filter(v => status(v).overdue).length;
+    $('mDue').textContent = due;
+    $('mOver').textContent = over;
+
+    let attention = db.vehicles.filter(v => status(v).due).sort((a, b) => Number(status(b).overdue) - Number(status(a).overdue));
+    $('dashDue').innerHTML = attention.length
+      ? attention.slice(0, 8).map(v => `<p><b>${esc(v.name)}</b> — ${statusTag(v)}<br><span class="muted">${esc(v.phone)} · Due ${status(v).km} km / ${status(v).date}</span></p>`).join('')
+      : '<p class="green">No service reminders at present.</p>';
+
+    let q = ($('customerSearch')?.value || '').toLowerCase();
+    let list = db.vehicles.filter(v => [v.name, v.phone, v.chassis, v.motor, v.model, v.reg].join(' ').toLowerCase().includes(q));
+    $('customerTable').innerHTML = list.length
+      ? `<div class="table-wrap"><table><thead><tr><th>Customer / Vehicle</th><th>Chassis / Motor</th><th>Odometer</th><th>Next Due</th><th>Status</th><th>Action</th></tr></thead><tbody>${list.map(v => `<tr><td><b>${esc(v.name)}</b><br>${esc(v.phone)}<br><span class="muted">${esc(v.model)} ${v.reg ? '· ' + esc(v.reg) : ''}</span></td><td>${esc(v.chassis)}<br>${esc(v.motor)}</td><td>${Number(v.odo || 0).toLocaleString()} km</td><td>${status(v).km.toLocaleString()} km<br>${status(v).date}</td><td>${statusTag(v)}</td><td><button class="btn small" onclick="window.editVehicle('${v.id}')">Edit</button> <button class="btn small danger" onclick="window.deleteVehicle('${v.id}')">Delete</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty">No vehicle records found.</div>';
+
+    let options = db.vehicles.map(v => `<option value="${v.id}">${esc(vehicleName(v))}</option>`).join('');
+    let old = $('sVehicle').value;
+    $('sVehicle').innerHTML = '<option value="">Select customer / vehicle</option>' + options;
+    if (db.vehicles.some(v => v.id === old)) $('sVehicle').value = old;
+
+    let follow = db.vehicles.filter(v => status(v).due).filter(v => [v.name, v.phone, v.model].join(' ').toLowerCase().includes(($('followSearch')?.value || '').toLowerCase()));
+    $('followTable').innerHTML = follow.length
+      ? `<div class="table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Vehicle</th><th>Current km</th><th>Due km / Date</th><th>Status</th><th>Contact</th></tr></thead><tbody>${follow.map(v => `<tr><td>${esc(v.name)}</td><td>${esc(v.phone)}</td><td>${esc(v.model)}</td><td>${Number(v.odo || 0).toLocaleString()}</td><td>${status(v).km.toLocaleString()} km<br>${status(v).date}</td><td>${statusTag(v)}</td><td><a href="tel:${esc(v.phone)}">Call</a></td></tr>`).join('')}</tbody></table></div>`
+      : '<div class="empty">No due or overdue vehicles found.</div>';
+
+    let recent = [...db.services].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+    $('recentServices').innerHTML = recent.length
+      ? recent.map(s => { let v = db.vehicles.find(x => x.id === s.vehicleId); return `<p><b>${esc(v?.name || 'Deleted vehicle')}</b><br>${esc(s.type)} · ${esc(s.date)} · ${Number(s.odo).toLocaleString()} km<br><span class="muted">${esc(s.remarks)}</span></p>`; }).join('')
+      : 'No service records yet.';
+
+    $('reportSummary').innerHTML = `<p><b>Vehicles:</b> ${db.vehicles.length} &nbsp; <b>Service records:</b> ${db.services.length} &nbsp; <b>Due / Overdue:</b> ${db.vehicles.filter(v => status(v).due).length}</p>`;
+  }
+
+  function clearForm() {
+    $('customerForm').reset();
+    $('editCustomerId').value = '';
+    $('cOdo').value = 0;
+    $('cFirstKm').value = 500;
+    $('cIntervalKm').value = 3000;
+    $('cIntervalMonths').value = 3;
+    $('customerFormTitle').textContent = 'Register Customer & Vehicle';
+  }
+
+  $('customerForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!currentUser) return;
+    let id = $('editCustomerId').value || uid();
+    let v = {
+      id,
+      name: $('cName').value.trim(),
+      phone: $('cPhone').value.trim(),
+      model: $('cModel').value.trim(),
+      deliveryDate: $('cDelivery').value,
+      chassis: $('cChassis').value.trim(),
+      motor: $('cMotor').value.trim(),
+      battery: $('cBattery').value.trim(),
+      charger: $('cCharger').value.trim(),
+      reg: $('cReg').value.trim(),
+      odo: Number($('cOdo').value || 0),
+      firstKm: Number($('cFirstKm').value || 500),
+      intervalKm: Number($('cIntervalKm').value || 3000),
+      intervalMonths: Number($('cIntervalMonths').value || 3),
+      lastDate: $('cLastDate').value,
+      lastOdo: $('cLastOdo').value,
+      notes: $('cNotes').value
+    };
+    await setDoc(doc(firestore, 'users', currentUser.uid, 'vehicles', id), v);
+    clearForm();
+    alert('Vehicle saved to Firebase.');
+  });
+
+  window.editVehicle = function(id) {
+    let v = db.vehicles.find(x => x.id === id);
+    if (!v) return;
+    let map = { cName: 'name', cPhone: 'phone', cModel: 'model', cDelivery: 'deliveryDate', cChassis: 'chassis', cMotor: 'motor', cBattery: 'battery', cCharger: 'charger', cReg: 'reg', cOdo: 'odo', cFirstKm: 'firstKm', cIntervalKm: 'intervalKm', cIntervalMonths: 'intervalMonths', cLastDate: 'lastDate', cLastOdo: 'lastOdo', cNotes: 'notes' };
+    Object.entries(map).forEach(([el, key]) => $(el).value = v[key] ?? '');
+    $('editCustomerId').value = id;
+    $('customerFormTitle').textContent = 'Edit Customer & Vehicle';
+    $('customers').scrollIntoView({ behavior: 'smooth' });
+  };
+
+  window.deleteVehicle = async function(id) {
+    if (!currentUser || !confirm('Delete this vehicle and all its service records?')) return;
+    await deleteDoc(doc(firestore, 'users', currentUser.uid, 'vehicles', id));
+    const related = db.services.filter(s => s.vehicleId === id);
+    for (const s of related) {
+      await deleteDoc(doc(firestore, 'users', currentUser.uid, 'services', s.id));
+    }
+  };
+
+  $('clearCustomer').onclick = clearForm;
+
+  $('serviceForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!currentUser) return;
+    let vehicle = db.vehicles.find(v => v.id === $('sVehicle').value);
+    if (!vehicle) return alert('Select a vehicle.');
+    let sid = uid();
+    let s = {
+      id: sid,
+      vehicleId: vehicle.id,
+      date: $('sDate').value,
+      odo: Number($('sOdo').value),
+      type: $('sType').value,
+      amount: Number($('sAmount').value || 0),
+      remarks: $('sRemarks').value
+    };
+    await setDoc(doc(firestore, 'users', currentUser.uid, 'services', sid), s);
+    const updatedOdo = Math.max(Number(vehicle.odo || 0), s.odo);
+    await setDoc(doc(firestore, 'users', currentUser.uid, 'vehicles', vehicle.id), { ...vehicle, odo: updatedOdo });
+    $('serviceForm').reset();
+    $('sDate').value = today();
+    $('sAmount').value = 0;
+    alert('Service record saved to Firebase.');
+  });
+
+  function csv(filename, rows) {
+    let data = rows.map(r => r.map(x => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
+    let blob = new Blob(['\ufeff' + data], { type: 'text/csv;charset=utf-8;' });
+    let a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  $('exportVehicles').onclick = () => csv('Mayuran_Vehicles.csv', [['Customer', 'Mobile', 'Model', 'Delivery Date', 'Chassis Number', 'Motor Number', 'Battery Number', 'Charger Number', 'Registration', 'Current Odometer', 'Next Due KM', 'Next Due Date', 'Status', 'Address / Notes'], ...db.vehicles.map(v => [v.name, v.phone, v.model, v.deliveryDate, v.chassis, v.motor, v.battery, v.charger, v.reg, v.odo, status(v).km, status(v).date, status(v).overdue ? 'OVERDUE' : status(v).due ? 'DUE' : 'UPCOMING', v.notes])]);
+  $('exportServices').onclick = () => csv('Mayuran_Service_History.csv', [['Customer', 'Mobile', 'Model', 'Service Date', 'Odometer', 'Service Type', 'Amount', 'Remarks'], ...db.services.map(s => { let v = db.vehicles.find(x => x.id === s.vehicleId) || {}; return [v.name, v.phone, v.model, s.date, s.odo, s.type, s.amount, s.remarks]; })]);
+  $('backup').onclick = () => {
+    let blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+    let a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'Mayuran_Automobiles_Backup.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  $('restoreFile').onchange = async e => {
+    let f = e.target.files[0];
+    if (!f || !currentUser) return;
+    try {
+      let d = JSON.parse(await f.text());
+      if (!Array.isArray(d.vehicles) || !Array.isArray(d.services)) throw Error();
+      if (confirm('Upload and merge this backup into your Firebase database?')) {
+        for (const v of d.vehicles) {
+          const vid = v.id || uid();
+          await setDoc(doc(firestore, 'users', currentUser.uid, 'vehicles', vid), { ...v, id: vid });
+        }
+        for (const s of d.services) {
+          const sid = s.id || uid();
+          await setDoc(doc(firestore, 'users', currentUser.uid, 'services', sid), { ...s, id: sid });
+        }
+        alert('Backup uploaded to Firebase.');
+      }
+    } catch (err) {
+      alert('Invalid backup file.');
+    }
+    e.target.value = '';
+  };
+
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === b.dataset.tab));
+    render();
+  });
+
+  $('customerSearch').addEventListener('input', render);
+  $('followSearch').addEventListener('input', render);
+  $('sDate').value = today();
+</script>
+</body>
+</html>
