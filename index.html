@@ -1,534 +1,552 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head> 
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#123b63">
-<title>Mayuran Automobiles | Service Manager</title>
-<style>
-:root{--navy:#123b63;--blue:#1769aa;--bg:#f3f6fa;--ink:#172536;--muted:#687789;--line:#dce4ed;--green:#16845b;--orange:#c47a12;--red:#c43d45;--white:#fff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Arial,Helvetica,sans-serif}
-header{background:linear-gradient(120deg,#102f50,#1769aa);color:#fff;padding:18px 20px}
-.head{max-width:1200px;margin:auto;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
-h1{font-size:22px;margin:0 0 3px}.sub{opacity:.85;font-size:12px}
-.wrap{max-width:1200px;margin:18px auto;padding:0 14px}
-nav{display:flex;gap:7px;overflow:auto;margin-bottom:15px}
-nav button,.btn{border:0;border-radius:8px;padding:10px 13px;background:#e4ebf3;color:var(--navy);font-weight:700;cursor:pointer;white-space:nowrap}
-nav button.active,.btn.primary{background:var(--blue);color:white}
-.btn.danger{background:#fff0f0;color:var(--red)}.btn.small{padding:6px 9px;font-size:12px}
-.panel{display:none}.panel.active{display:block}
-.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:15px}
-.card,.box{background:white;border:1px solid var(--line);border-radius:12px;padding:15px;box-shadow:0 2px 8px #193b5a0a}
-.metric{font-size:27px;font-weight:800;margin-top:5px}.muted{color:var(--muted)}.green{color:var(--green)}.orange{color:var(--orange)}.red{color:var(--red)}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-h2{font-size:18px;margin:0 0 13px}h3{font-size:15px;margin:0 0 10px}
-form .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-label{display:block;font-weight:700;font-size:12px;color:#415166;margin-bottom:4px}
-input,select,textarea{width:100%;border:1px solid #ccd7e2;border-radius:7px;padding:10px;font:inherit;background:#fff;color:var(--ink)}
-textarea{min-height:70px;resize:vertical}.full{grid-column:1/-1}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-table{width:100%;border-collapse:collapse;min-width:680px}th,td{padding:10px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:12px;color:#526477;background:#f7f9fc}
-.table-wrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:10px}
-.tag{display:inline-block;border-radius:20px;padding:3px 8px;font-size:11px;font-weight:700;background:#eaf0f6;color:#44576b}
-.tag.due{background:#fff3dc;color:#9a6100}.tag.overdue{background:#ffebec;color:#b52f38}.tag.ok{background:#e5f6ef;color:#13734e}
-.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.toolbar input{max-width:300px}.note{background:#eef6ff;border-left:4px solid var(--blue);padding:10px 12px;border-radius:6px;color:#35516c;margin-bottom:13px}
-.empty{text-align:center;padding:25px;color:var(--muted)}
-footer{text-align:center;color:var(--muted);font-size:11px;padding:25px}
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Showroom Customer &amp; Service Manager</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
+    .modal-content { background: #fff; padding: 24px; border-radius: 10px; width: 95%; max-width: 760px; max-height: 88vh; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
+    .vehicle-card { border: 1px solid #d0d5dd; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; background: #f9fafb; }
+    .vehicle-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .badge-overdue { background: #fef3f2; color: #b42318; }
+    .badge-today { background: #fffaeb; color: #b54708; }
+    .badge-upcoming { background: #eff8ff; color: #175cd3; }
+    .badge-ok { background: #ecfdf3; color: #067647; }
+    .inline-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .field-with-plus { display: flex; gap: 6px; align-items: center; }
+    .field-with-plus select, .field-with-plus input { flex: 1; }
+    .plus-btn { padding: 7px 12px; font-weight: 700; line-height: 1; cursor: pointer; }
+    .branch-field-wrap { display: flex; flex-direction: column; gap: 4px; }
+    .branch-field-wrap > label { font-weight: 600; font-size: 13px; color: #475467; }
+    .parts-checklist { border: 1px solid #d0d5dd; border-radius: 8px; padding: 10px 12px; background: #fff; max-height: 240px; overflow-y: auto; }
+    .part-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #f2f4f7; }
+    .part-row:last-child { border-bottom: none; }
+    .part-row label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 500; cursor: pointer; flex: 1; }
+    .part-row input[type="number"] { width: 110px; padding: 5px 8px; }
+    .warn-text { color: #b42318; font-size: 12px; margin-top: 2px; display: none; }
+    .export-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .master-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .master-list { list-style: none; padding: 0; margin: 12px 0 0; }
+    .master-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid #eaecf0; border-radius: 6px; margin-bottom: 6px; background: #fcfcfd; font-size: 13px; flex-wrap: wrap; }
+    .branch-contact-box { border: 1px solid #eaecf0; border-radius: 6px; padding: 10px; background: #f9fafb; display: flex; flex-direction: column; gap: 8px; }
+    .branch-contact-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .branch-contact-row span { font-size: 13px; font-weight: 600; color: #344054; min-width: 110px; }
+    .branch-contact-row input { flex: 1; padding: 6px 8px; font-size: 13px; }
+    .invoice-box { border: 1px solid #1d2939; border-radius: 6px; padding: 20px; background: #fff; color: #101828; }
+    .invoice-banner { text-align: center; border-bottom: 2px solid #101828; padding-bottom: 10px; margin-bottom: 12px; }
+    .invoice-banner h2 { margin: 0; font-size: 20px; letter-spacing: 0.4px; text-transform: uppercase; }
+    .invoice-banner .inv-sub { font-size: 13px; font-weight: 600; color: #344054; margin-top: 2px; }
+    .invoice-banner .inv-meta { font-size: 12px; color: #475467; margin-top: 4px; }
+    .invoice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border-bottom: 1px solid #d0d5dd; padding-bottom: 12px; margin-bottom: 14px; font-size: 13px; }
+    .invoice-grid div { line-height: 1.55; }
+    .invoice-total { text-align: right; margin-top: 12px; font-size: 16px; font-weight: 700; }
+    .invoice-next-box { margin-top: 12px; padding: 8px 12px; background: #f9fafb; border: 1px solid #d0d5dd; border-radius: 6px; font-size: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .invoice-signs { display: flex; justify-content: space-between; margin-top: 34px; padding-top: 8px; font-size: 12px; font-weight: 600; }
+    .invoice-signs span { border-top: 1px solid #667085; padding-top: 4px; min-width: 170px; text-align: center; }
+    .customer-filter-banner { display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: #eff8ff; border: 1px solid #b2ddff; border-radius: 8px; margin-bottom: 14px; font-size: 13px; color: #175cd3; flex-wrap: wrap; }
+    .print-icon-btn { display: inline-flex; align-items: center; gap: 6px; }
+    #trackingPrintSheet { display: none; }
 
-/* Login Screen Styles */
-#authScreen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(135deg,#0d253f,#1769aa)}
-.auth-card{background:#fff;width:100%;max-width:420px;border-radius:14px;padding:28px;box-shadow:0 12px 32px rgba(0,0,0,0.22)}
-.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#eef3f8;padding:4px;border-radius:9px;margin:16px 0}
-.auth-tabs button{border:0;background:transparent;padding:9px;border-radius:7px;font-weight:700;color:var(--muted);cursor:pointer}
-.auth-tabs button.active{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(0,0,0,0.08)}
-.auth-msg{font-size:12px;padding:9px 11px;border-radius:7px;margin-top:12px;display:none}
-.auth-msg.err{display:block;background:#ffebec;color:#b52f38;border:1px solid #f5c2c7}
-.auth-msg.ok{display:block;background:#e5f6ef;color:#13734e;border:1px solid #badbcc}
-.user-pill{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,0.14);padding:6px 12px;border-radius:20px;font-size:12px}
-.sync-dot{width:8px;height:8px;border-radius:50%;background:#4ade80;display:inline-block}
-.hidden{display:none!important}
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+      body * { visibility: hidden; }
 
-@media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}form .fields{grid-template-columns:1fr}.full{grid-column:auto}.metric{font-size:23px}header{padding:15px}}
-@media print{header,nav,.no-print,footer{display:none!important}.panel{display:block!important}.box,.card{box-shadow:none}.wrap{max-width:none}}
-</style>
+      /* Invoice Modal Print Mode */
+      body.printing-invoice #invoiceModal,
+      body.printing-invoice #invoiceModal * { visibility: visible; }
+      body.printing-invoice #invoiceModal {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        background: #fff !important;
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      body.printing-invoice .modal-content {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: none !important;
+        overflow: visible !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+        border-radius: 0 !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      body.printing-invoice .invoice-box {
+        width: 100% !important;
+        max-width: 100% !important;
+        padding: 12px 14px !important;
+        font-size: 12px !important;
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+      body.printing-invoice .invoice-box table th,
+      body.printing-invoice .invoice-box table td { padding: 5px 6px !important; font-size: 12px !important; }
+
+      /* Service Tracking Filtered Table Print Mode */
+      body.printing-tracking #trackingPrintSheet,
+      body.printing-tracking #trackingPrintSheet * { visibility: visible; }
+      body.printing-tracking #trackingPrintSheet {
+        display: block !important;
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100% !important;
+        background: #fff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        color: #101828 !important;
+      }
+      body.printing-tracking #trackingPrintSheet table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 12px !important;
+        margin-top: 10px !important;
+      }
+      body.printing-tracking #trackingPrintSheet th,
+      body.printing-tracking #trackingPrintSheet td {
+        border: 1px solid #98a2b3 !important;
+        padding: 6px 8px !important;
+        text-align: left !important;
+        vertical-align: top !important;
+      }
+      body.printing-tracking #trackingPrintSheet th {
+        background: #f2f4f7 !important;
+        font-weight: 700 !important;
+      }
+
+      .no-print { display: none !important; }
+    }
+  </style>
 </head>
 <body>
-
-<!-- 1. LOGIN / CREATE ACCOUNT SCREEN -->
-<div id="authScreen">
-  <div class="auth-card">
-    <h1 style="color:var(--navy);font-size:22px;margin:0">Mayuran Automobiles</h1>
-    <div class="muted" style="font-size:13px;margin-top:2px">EV Bike Sales &amp; Service Manager</div>
-
-    <div class="auth-tabs">
-      <button type="button" id="tabLogin" class="active">Sign In</button>
-      <button type="button" id="tabSignup">Create Account</button>
+  <header class="topbar">
+    <div>
+      <h1>Showroom Manager</h1>
+      <p>Customer, service follow-up &amp; master database</p>
     </div>
-
-    <form id="authForm">
-      <div style="margin-bottom:12px">
-        <label for="authEmail">Email Address *</label>
-        <input id="authEmail" type="email" required placeholder="staff@mayuranauto.com" autocomplete="email">
-      </div>
-      <div style="margin-bottom:14px">
-        <label for="authPass">Password * (min 6 characters)</label>
-        <input id="authPass" type="password" required minlength="6" placeholder="••••••••" autocomplete="current-password">
-      </div>
-      <button class="btn primary" type="submit" id="authSubmitBtn" style="width:100%;padding:12px;font-size:14px">Sign In to Dashboard</button>
-      <div id="authMessage" class="auth-msg"></div>
-    </form>
-
-    <div class="muted" style="font-size:11px;margin-top:16px;text-align:center">
-      Connected directly to your Firebase Authentication &amp; Firestore project.
-    </div>
-  </div>
-</div>
-
-<!-- 2. MAIN APPLICATION SCREEN (Hidden until logged in) -->
-<div id="appScreen" class="hidden">
-  <header>
-    <div class="head">
-      <div>
-        <h1>Mayuran Automobiles</h1>
-        <div class="sub">EV Bike Sales &amp; Service Follow-up Manager</div>
-      </div>
-      <div class="user-pill no-print">
-        <span class="sync-dot" title="Connected to Firebase"></span>
-        <span id="currentUserEmail">Loading...</span>
-        <button class="btn small" id="logoutBtn" style="background:#fff;color:var(--navy);padding:4px 10px">Sign Out</button>
-      </div>
-    </div>
+    <span class="local-tag">Local database</span>
   </header>
 
-  <div class="wrap">
-    <nav class="no-print">
-      <button class="active" data-tab="dashboard">Dashboard</button>
-      <button data-tab="customers">Customer &amp; Vehicle</button>
-      <button data-tab="service">Add Service</button>
-      <button data-tab="followup">Due Follow-up</button>
-      <button data-tab="reports">Reports &amp; Backup</button>
-    </nav>
+  <nav class="tabs" aria-label="Main navigation">
+    <button class="tab active" data-page="dashboard">Dashboard</button>
+    <button class="tab" data-page="customers">Customer database</button>
+    <button class="tab" data-page="services">Service tracking</button>
+    <button class="tab" data-page="history">Service history</button>
+    <button class="tab" data-page="masters">Master data</button>
+    <button class="tab" data-page="import">Import / Export</button>
+  </nav>
 
-    <section id="dashboard" class="panel active">
-      <div class="cards">
-        <div class="card"><div class="muted">Total Vehicles</div><div class="metric" id="mVehicles">0</div></div>
-        <div class="card"><div class="muted">Service Due</div><div class="metric orange" id="mDue">0</div></div>
-        <div class="card"><div class="muted">Overdue</div><div class="metric red" id="mOver">0</div></div>
-        <div class="card"><div class="muted">Service Records</div><div class="metric" id="mServices">0</div></div>
+  <main>
+    <!-- DASHBOARD -->
+    <section id="dashboard" class="page active">
+      <div class="page-heading"><div><h2>Dashboard</h2><p>Overview of customers, vehicles, and service reminders</p></div></div>
+      <div class="stats">
+        <article class="stat"><span>Total customers</span><strong id="totalCustomers">0</strong></article>
+        <article class="stat"><span>Total vehicles</span><strong id="totalVehicles">0</strong></article>
+        <article class="stat"><span>Branches</span><strong id="totalBranches">0</strong></article>
+        <article class="stat"><span style="color:#b42318;">Service due / overdue</span><strong id="dashDueCount">0</strong></article>
       </div>
-      <div class="grid2">
-        <div class="box"><h2>Service reminders</h2><div id="dashDue" class="muted">No reminders.</div></div>
-        <div class="box"><h2>Service interval</h2><p><b>First service:</b> At 500 km or 3 months from delivery, whichever comes first.</p><p><b>Next services:</b> Every 3,000 km or 3 months from the previous service, whichever comes first.</p><p class="muted">You can edit the service interval in the vehicle record if your model has a different schedule.</p></div>
+      <section class="panel">
+        <h3>Recently added vehicles</h3>
+        <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Bike, Variant &amp; Color</th><th>Registration</th><th>Branch</th><th>1st Service Due</th></tr></thead><tbody id="recentVehicles"></tbody></table></div>
+        <p id="recentEmpty" class="empty">No vehicles added yet.</p>
+      </section>
+    </section>
+
+    <!-- CUSTOMER DATABASE -->
+    <section id="customers" class="page">
+      <div class="page-heading"><div><h2>Customer database</h2><p>Search and manage customer records</p></div><button class="primary" id="goAdd">Add customer</button></div>
+      <div class="filters">
+        <input id="searchInput" placeholder="Search name, mobile, city, bike, variant, chassis, motor or registration">
+        <select id="branchFilter"><option value="">All branches</option></select>
+      </div>
+      <div class="panel table-wrap">
+        <table><thead><tr><th>Customer ID</th><th>Customer</th><th>Mobile</th><th>City</th><th>Branch</th><th>Vehicles</th><th>Actions</th></tr></thead><tbody id="customerRows"></tbody></table>
+        <p id="customerEmpty" class="empty">No matching customers found.</p>
       </div>
     </section>
 
-    <section id="customers" class="panel">
-      <div class="grid2">
-        <div class="box"><h2 id="customerFormTitle">Register Customer &amp; Vehicle</h2>
-          <form id="customerForm"><input type="hidden" id="editCustomerId">
-            <div class="fields">
-              <div><label>Customer name *</label><input id="cName" required></div><div><label>Mobile number *</label><input id="cPhone" required inputmode="tel"></div>
-              <div><label>Vehicle model</label><input id="cModel" placeholder="EV bike model"></div><div><label>Delivery date *</label><input id="cDelivery" type="date" required></div>
-              <div><label>Chassis number *</label><input id="cChassis" required></div><div><label>Motor number *</label><input id="cMotor" required></div>
-              <div><label>Battery number</label><input id="cBattery"></div><div><label>Charger number</label><input id="cCharger"></div>
-              <div><label>Registration number (optional / editable)</label><input id="cReg"></div><div><label>Current odometer (km)</label><input id="cOdo" type="number" min="0" value="0"></div>
-              <div><label>First service target (km)</label><input id="cFirstKm" type="number" min="1" value="500"></div><div><label>Next service interval (km)</label><input id="cIntervalKm" type="number" min="1" value="3000"></div>
-              <div><label>Service interval (months)</label><input id="cIntervalMonths" type="number" min="1" value="3"></div><div><label>Last service date (if already serviced)</label><input id="cLastDate" type="date"></div>
-              <div><label>Last service odometer (km)</label><input id="cLastOdo" type="number" min="0" placeholder="Leave blank if not serviced"></div>
-              <div class="full"><label>Address / Notes</label><textarea id="cNotes"></textarea></div>
+    <!-- ADD / EDIT CUSTOMER -->
+    <section id="add" class="page">
+      <div class="page-heading">
+        <div>
+          <h2 id="formTitle">Add customer</h2>
+          <p>Enter customer details and vehicle bought date (1st service due is tracked at 1 month; new vehicle odometer starts at 0)</p>
+        </div>
+        <div class="inline-actions">
+          <button type="button" class="secondary" style="padding: 8px 12px; font-size: 13px;" onclick="showPage('customers')">← Back to Customers</button>
+          <button type="submit" form="customerForm" class="primary">Save customer</button>
+        </div>
+      </div>
+      <form id="customerForm" class="panel form-panel">
+        <input type="hidden" id="editingId">
+        <h3>Customer details</h3>
+        <div class="form-grid">
+          <label>Customer name *<input id="customerName" required></label>
+          <label>Mobile number 1 *
+            <input id="mobile1" required maxlength="10" placeholder="10 digits">
+            <span id="warn-mobile1" class="warn-text">Enter 10 digit mobile number.</span>
+          </label>
+          <label>Mobile number 2
+            <input id="mobile2" maxlength="10" placeholder="10 digits">
+            <span id="warn-mobile2" class="warn-text">Enter 10 digit mobile number.</span>
+          </label>
+          <label>Email ID<input id="email" type="email"></label>
+          <label>City<input id="city"></label>
+          <div class="branch-field-wrap">
+            <label for="branch">Branch *</label>
+            <div class="field-with-plus">
+              <select id="branch" required></select>
+              <button type="button" class="secondary plus-btn" id="quickAddBranchBtn" title="Add new branch">+</button>
             </div>
-            <div class="actions"><button class="btn primary" type="submit">Save Vehicle</button><button class="btn" type="button" id="clearCustomer">Clear</button></div>
-          </form>
+            <div id="quickBranchBox" style="display:none; margin-top:6px; padding:8px; border:1px solid #d0d5dd; border-radius:6px; background:#f9fafb;">
+              <div class="field-with-plus">
+                <input type="text" id="quickBranchInput" placeholder="New branch name">
+                <button type="button" class="primary" id="saveQuickBranchBtn" style="padding:6px 10px; font-size:12px;">Save</button>
+                <button type="button" class="secondary" id="cancelQuickBranchBtn" style="padding:6px 9px; font-size:12px;">Cancel</button>
+              </div>
+              <div id="warn-quickBranch" class="warn-text">Branch already exists!</div>
+            </div>
+          </div>
         </div>
-        <div class="box"><h2>Vehicle records</h2><div class="toolbar"><input id="customerSearch" placeholder="Search name, mobile, chassis, motor..."></div><div id="customerTable"></div></div>
-      </div>
+
+        <div class="section-line"><h3>Vehicle details</h3><button type="button" class="secondary" id="addVehicle" style="padding:6px 12px; font-size:13px;">+ Add another vehicle</button></div>
+        <div id="vehicleList"></div>
+        <div class="form-actions"><button type="submit" class="primary">Save customer</button><button type="button" class="secondary" id="cancelEdit">Clear</button></div>
+        <p id="formMessage" class="message" role="status"></p>
+      </form>
     </section>
 
-    <section id="service" class="panel">
-      <div class="grid2">
-        <div class="box"><h2>Add Service Record</h2>
-          <form id="serviceForm"><div class="fields">
-            <div class="full"><label>Select vehicle *</label><select id="sVehicle" required><option value="">Select customer / vehicle</option></select></div>
-            <div><label>Service date *</label><input id="sDate" type="date" required></div><div><label>Odometer reading (km) *</label><input id="sOdo" type="number" min="0" required></div>
-            <div><label>Service type</label><select id="sType"><option>First Service</option><option>Periodic Service</option><option>General Check-up</option><option>Repair</option><option>Warranty</option></select></div>
-            <div><label>Amount (₹)</label><input id="sAmount" type="number" min="0" value="0"></div>
-            <div class="full"><label>Work / Parts / Remarks</label><textarea id="sRemarks"></textarea></div>
-          </div><div class="actions"><button class="btn primary" type="submit">Save Service</button></div></form>
+    <!-- SERVICE TRACKING -->
+    <section id="services" class="page">
+      <div class="page-heading">
+        <div>
+          <h2>Service Tracking &amp; Follow-up</h2>
+          <p>First service is 1 month from bought date; subsequent services follow service history</p>
         </div>
-        <div class="box"><h2>Recent service history</h2><div id="recentServices" class="muted">No service records yet.</div></div>
+        <button type="button" class="secondary print-icon-btn" id="printTrackingBtn" title="Print filtered service tracking list">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+          <span>Print</span>
+        </button>
+      </div>
+      <div class="stats">
+        <article class="stat"><span style="color:#b42318;">Overdue</span><strong id="svcOverdue">0</strong></article>
+        <article class="stat"><span style="color:#eaaa08;">Due Today</span><strong id="svcToday">0</strong></article>
+        <article class="stat"><span style="color:#155eef;">Upcoming (30 days)</span><strong id="svcUpcoming">0</strong></article>
+      </div>
+      <div class="filters">
+        <select id="serviceFilter">
+          <option value="all">All Dates</option>
+          <option value="today">Due Today</option>
+          <option value="overdue">Overdue</option>
+          <option value="upcoming">Upcoming</option>
+        </select>
+        <select id="callStatusFilter">
+          <option value="all">All Call Statuses</option>
+          <option value="Pending">Pending</option>
+          <option value="Called">Called</option>
+          <option value="No Answer">No Answer</option>
+          <option value="Booked">Booked</option>
+        </select>
+      </div>
+      <div class="panel table-wrap">
+        <table>
+          <thead><tr><th>Customer</th><th>Mobile</th><th>Bike</th><th>Reg No</th><th>Next Service Due</th><th>Call Status</th><th>Comments</th><th>Actions</th></tr></thead>
+          <tbody id="serviceRows"></tbody>
+        </table>
+        <p id="serviceEmpty" class="empty">No vehicles found.</p>
       </div>
     </section>
 
-    <section id="followup" class="panel">
-      <div class="box"><h2>Service Due &amp; Overdue Follow-up</h2><div class="note">Due is calculated using whichever comes first: the next kilometre target or the next service date. Update the odometer in the vehicle record to refresh reminders.</div>
-      <div class="toolbar"><input id="followSearch" placeholder="Search customer / mobile / vehicle"><button class="btn" onclick="window.print()">Print follow-up list</button></div><div id="followTable"></div></div>
+    <!-- ADD / EDIT SERVICE FORM PAGE -->
+    <section id="add-service" class="page">
+      <div class="page-heading">
+        <div>
+          <h2 id="svcFormTitle">Record Service</h2>
+          <p>Next service due date is calculated automatically from Service Date and Next Service Interval</p>
+        </div>
+        <button type="button" class="secondary" style="padding: 8px 12px; font-size: 13px;" onclick="showPage('history')">← Back to Service History</button>
+      </div>
+      <form id="serviceForm" class="panel form-panel">
+        <input type="hidden" id="svcEditId">
+        <input type="hidden" id="svcReg">
+        <input type="hidden" id="svcIndex">
+
+        <div class="form-grid-2" style="margin-bottom: 12px;">
+          <label>Customer *
+            <select id="svcCustomerSelect" required></select>
+          </label>
+          <label>Vehicle *
+            <select id="svcVehicleSelect" required></select>
+          </label>
+        </div>
+        <h3 id="svcVehicleTitle" style="color:#155eef; margin-bottom: 8px;">Select a customer &amp; vehicle</h3>
+        <div id="svcVehicleMeta" class="hint" style="margin: 0 0 12px;"></div>
+
+        <div class="form-grid">
+          <label>Service Date *<input type="date" id="svcDate" required></label>
+          <label>Service Type *
+            <select id="svcType" required>
+              <option value="First Service">First Service</option>
+              <option value="General Service">General Service</option>
+            </select>
+          </label>
+          <label>Odometer Reading (km)<input type="number" min="0" id="svcOdo" placeholder="Optional km reading"></label>
+          <label>Labour Charges (₹)<input type="number" min="0" step="0.01" id="svcLabour" value="0"></label>
+          <label>Next Service Interval (Months)
+            <select id="svcIntervalDropdown">
+              <option value="3" selected>3 Months (Default)</option>
+              <option value="1">1 Month</option>
+              <option value="6">6 Months</option>
+              <option value="9">9 Months</option>
+              <option value="12">12 Months</option>
+            </select>
+          </label>
+        </div>
+
+        <div style="margin-top: 16px;">
+          <div class="section-line" style="margin-bottom: 8px;">
+            <h3 style="margin:0;">Parts Replaced (Multi-select) &amp; Amount</h3>
+            <button type="button" class="secondary plus-btn" id="toggleAddPartBox" title="Add new part">+</button>
+          </div>
+          <div id="addPartBox" style="display:none; margin-bottom:10px; padding:10px; border:1px solid #d0d5dd; border-radius:6px; background:#f9fafb;">
+            <div class="form-grid-2" style="align-items:end;">
+              <label>New Part Name *<input type="text" id="newPartName" placeholder="e.g. Brake lever"></label>
+              <label>Default Amount (₹)<input type="number" min="0" step="0.01" id="newPartPrice" value="0"></label>
+            </div>
+            <div class="inline-actions" style="margin-top:8px;">
+              <button type="button" class="primary" id="saveNewPartBtn" style="padding:6px 12px; font-size:12px;">Add Part</button>
+              <button type="button" class="secondary" id="cancelNewPartBtn" style="padding:6px 10px; font-size:12px;">Cancel</button>
+            </div>
+            <div id="warn-duplicatePart" class="warn-text">Warning: This part already exists in the parts list!</div>
+          </div>
+
+          <div style="margin-bottom: 8px;">
+            <input type="text" id="partSearchInput" placeholder="Search part name to filter list..." style="width:100%;">
+          </div>
+
+          <div id="partsChecklist" class="parts-checklist"></div>
+
+          <div class="form-grid-2" style="margin-top: 12px;">
+            <label>Total Parts Amount (₹)
+              <input type="number" min="0" step="0.01" id="svcPartsTotal" readonly style="background:#f9fafb; font-weight:600;">
+            </label>
+            <label>Total Service Bill (₹)
+              <input type="number" min="0" step="0.01" id="svcGrandTotal" readonly style="background:#f9fafb; font-weight:700;">
+            </label>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="primary">Save Service</button>
+          <button type="button" class="secondary" onclick="showPage('history')">Cancel</button>
+        </div>
+      </form>
     </section>
 
-    <section id="reports" class="panel">
-      <div class="box"><h2>Reports &amp; Data Backup</h2><p class="muted">Your data is automatically synced to your Firebase Cloud Firestore account. You can also export to Excel (CSV) or download/restore JSON backups.</p>
-      <div class="actions no-print"><button class="btn primary" id="exportVehicles">Export Vehicles (CSV)</button><button class="btn primary" id="exportServices">Export Service History (CSV)</button><button class="btn" id="backup">Download Full Backup (JSON)</button><label class="btn" for="restoreFile" style="cursor:pointer">Restore Backup to Firebase (JSON)</label><input id="restoreFile" type="file" accept=".json,application/json" hidden></div>
-      <div id="reportSummary" style="margin-top:16px"></div>
+    <!-- SERVICE HISTORY PAGE (Single Customer / Vehicle Filter + Admin Edit / Delete / Invoice) -->
+    <section id="history" class="page">
+      <div class="page-heading">
+        <div>
+          <h2>Service History &amp; Invoices</h2>
+          <p>View service history for a selected customer/vehicle, edit or delete records, and generate invoices</p>
+        </div>
+        <button type="button" class="primary" id="openNewServiceFromHistory">+ Add service record</button>
+      </div>
+      <div id="customerFilterBanner" class="customer-filter-banner">
+        <span id="customerFilterLabel">Showing service data for selected customer</span>
+        <button type="button" class="secondary" style="padding:5px 10px; font-size:12px;" onclick="clearHistoryCustomerFilter()">Show All Customers</button>
+      </div>
+      <div class="filters">
+        <select id="historyCustomerSelect"><option value="">Select customer (one user)</option></select>
+        <input id="historySearch" placeholder="Search reg no, service type, or parts">
+        <select id="historyTypeFilter">
+          <option value="all">All Service Types</option>
+          <option value="First Service">First Service</option>
+          <option value="General Service">General Service</option>
+        </select>
+      </div>
+      <div class="panel table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Customer</th><th>Vehicle</th><th>Type</th><th>Parts &amp; Amounts</th><th>Labour</th><th>Total</th><th>Next Due</th><th>Actions</th></tr></thead>
+          <tbody id="historyRows"></tbody>
+        </table>
+        <p id="historyEmpty" class="empty">Select a customer or add a service record to view service history.</p>
       </div>
     </section>
 
-    <footer>Mayuran Automobiles • Service Follow-up Software • Synced with Firebase Cloud</footer>
-  </div>
-</div>
+    <!-- MASTER DATA TAB -->
+    <section id="masters" class="page">
+      <div class="page-heading"><div><h2>Master Data</h2><p>Press Enter or click + to add items; manage branches, models, variants, colors, parts, and invoice settings</p></div></div>
+      <div class="master-grid">
+        <!-- Branches -->
+        <div class="panel">
+          <h3>Branches</h3>
+          <div class="field-with-plus">
+            <input id="masterBranchInput" placeholder="Add branch name &amp; press Enter">
+            <button type="button" class="primary plus-btn" id="addMasterBranchBtn">+</button>
+          </div>
+          <div id="warn-masterBranch" class="warn-text">Warning: Branch already exists!</div>
+          <ul id="masterBranchList" class="master-list"></ul>
+        </div>
 
-<!-- FIREBASE SDK & APPLICATION LOGIC -->
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
-  import {
-    getAuth,
-    signInWithEmailAndPassword,
-    createUserWithEmailAndPassword,
-    onAuthStateChanged,
-    signOut
-  } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
-  import {
-    getFirestore,
-    collection,
-    doc,
-    setDoc,
-    deleteDoc,
-    onSnapshot
-  } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+        <!-- Bike Models -->
+        <div class="panel">
+          <h3>Bike Models</h3>
+          <div class="field-with-plus">
+            <input id="masterModelInput" placeholder="Add bike model &amp; press Enter">
+            <button type="button" class="primary plus-btn" id="addMasterModelBtn">+</button>
+          </div>
+          <div id="warn-masterModel" class="warn-text">Warning: Bike model already exists!</div>
+          <ul id="masterModelList" class="master-list"></ul>
+        </div>
 
-  // =========================================================================
-  // PASTE YOUR EXISTING FIREBASE PROJECT CONFIGURATION OBJECT HERE:
-  // =========================================================================
-  
-// For Firebase JS SDK v7.20.0 and later, measurementId is optional
-const firebaseConfig = {
-  apiKey: "AIzaSyAVOvOxbEOvVU0oWEpqt9LrCgngnc0Gt4k",
-  authDomain: "mayuran-automobiles-2e917.firebaseapp.com",
-  projectId: "mayuran-automobiles-2e917",
-  storageBucket: "mayuran-automobiles-2e917.firebasestorage.app",
-  messagingSenderId: "669232749320",
-  appId: "1:669232749320:web:edd07b0a1481426f2a2abd",
-  measurementId: "G-425BN83KYK"
-};
-  // =========================================================================
+        <!-- Bike Variants -->
+        <div class="panel">
+          <h3>Bike Variants</h3>
+          <div class="field-with-plus">
+            <input id="masterVariantInput" placeholder="Add bike variant &amp; press Enter">
+            <button type="button" class="primary plus-btn" id="addMasterVariantBtn">+</button>
+          </div>
+          <div id="warn-masterVariant" class="warn-text">Warning: Bike variant already exists!</div>
+          <ul id="masterVariantList" class="master-list"></ul>
+        </div>
 
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-  const firestore = getFirestore(app);
+        <!-- Bike Colors -->
+        <div class="panel">
+          <h3>Bike Colors</h3>
+          <div class="field-with-plus">
+            <input id="masterColorInput" placeholder="Add bike color &amp; press Enter">
+            <button type="button" class="primary plus-btn" id="addMasterColorBtn">+</button>
+          </div>
+          <div id="warn-masterColor" class="warn-text">Warning: Bike color already exists!</div>
+          <ul id="masterColorList" class="master-list"></ul>
+        </div>
 
-  let currentUser = null;
-  let unsubVehicles = null;
-  let unsubServices = null;
-  let db = { vehicles: [], services: [] };
-  let isSignupMode = false;
+        <!-- Parts & Default Amounts -->
+        <div class="panel">
+          <h3>Parts &amp; Default Price (₹)</h3>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <input id="masterPartNameInput" placeholder="Part name" style="flex:2; min-width:130px;">
+            <input id="masterPartPriceInput" type="number" min="0" step="0.01" placeholder="₹ Price" style="width:95px;">
+            <button type="button" class="primary plus-btn" id="addMasterPartBtn">+</button>
+          </div>
+          <div id="warn-masterPart" class="warn-text">Warning: Part already exists!</div>
+          <ul id="masterPartList" class="master-list"></ul>
+        </div>
 
-  const $ = id => document.getElementById(id);
-  const today = () => new Date().toISOString().slice(0, 10);
-  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        <!-- Invoice High-Level Settings -->
+        <div class="panel">
+          <h3>Invoice High-Level Settings</h3>
+          <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
+            <label>Showroom / Shop Name
+              <input type="text" id="invShopName" placeholder="Mayuran Automobiles">
+            </label>
+            <label>Tagline / Subtitle
+              <input type="text" id="invSubtitle" placeholder="Two-Wheeler Multi-Brand Sales, Service &amp; Spares">
+            </label>
+            <div>
+              <label style="margin-bottom:4px; display:block;">Branch Contact Numbers</label>
+              <div id="branchContactList" class="branch-contact-box"></div>
+            </div>
+            <label>Fallback / Default Contact Number
+              <input type="text" id="invContact" placeholder="e.g. 8903332298">
+            </label>
+            <label>Address / GSTIN (Optional)
+              <input type="text" id="invAddress" placeholder="Showroom address or GSTIN">
+            </label>
+            <label>Invoice / Job Card Prefix
+              <input type="text" id="invPrefix" placeholder="MA-">
+            </label>
+            <label>Customer Signature Label
+              <input type="text" id="invCustomerSignLabel" placeholder="Customer Signature">
+            </label>
+            <label>Authorized Signatory Label
+              <input type="text" id="invAuthSignLabel" placeholder="Authorized Signatory - Mayuran Automobiles">
+            </label>
+            <label>Footer Note / Terms (Optional)
+              <input type="text" id="invFooterNote" placeholder="Thank you for your business!">
+            </label>
+            <div class="inline-actions">
+              <button type="button" class="primary" id="saveInvoiceSettingsBtn" style="padding:7px 14px; font-size:13px;">Save Invoice Settings</button>
+              <span id="invSettingsSavedMsg" style="color:#067647; font-size:12px; font-weight:600; display:none;">Saved!</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-  // --- AUTHENTICATION UI & HANDLERS ---
-  function showAuthMsg(text, isError = true) {
-    const el = $('authMessage');
-    el.textContent = text;
-    el.className = 'auth-msg ' + (isError ? 'err' : 'ok');
-  }
+    <!-- IMPORT / EXPORT -->
+    <section id="import" class="page">
+      <div class="page-heading"><div><h2>Import &amp; Export Data</h2><p>Upload CSV with column mapping, export reports, or backup/restore JSON</p></div></div>
+      <div class="panel import-panel">
+        <div class="export-bar">
+          <button type="button" class="secondary" id="exportCustomersCsv">Export Customers &amp; Vehicles (CSV)</button>
+          <button type="button" class="secondary" id="exportServicesCsv">Export Service History (CSV)</button>
+          <button type="button" class="secondary" id="downloadJsonBackup">Download Full Backup (JSON)</button>
+          <label class="secondary" style="cursor:pointer; display:inline-block; margin:0; padding:9px 15px; border-radius:7px; font-size:14px;">Restore Backup (JSON)<input type="file" id="restoreJsonFile" accept=".json,application/json" hidden></label>
+        </div>
+        <p class="hint">Use a CSV file. Each row represents one customer and one vehicle. Dates in CSV can use DD-MM-YYYY or YYYY-MM-DD.</p>
+        <div class="inline-actions" style="margin-bottom: 10px;">
+          <a href="data:text/csv;charset=utf-8,Customer%20name%2CMobile%20number%201%2CMobile%20number%202%2CEmail%20ID%2CCity%2CBranch%2CBike%20model%2CBike%20variant%2CBike%20color%2CRegistration%20number%2CBought%20date%2CChassis%20number%2CMotor%20number%2CBattery%20number%2CCharger%20number%0AJohn%20Doe%2C9876543210%2C%2Cjohn%40example.com%2CSalem%2CAmmapettai%2CEV%20Scooter%2CStandard%2CMatte%20Blue%2CTN56AB1234%2C20-10-2026%2CCHS001%2CMTR001%2CBAT001%2CCHG001" download="sample_template.csv" class="secondary" style="display:inline-block; text-decoration:none; padding:8px 14px; border-radius:7px; font-size:14px;">Download sample CSV template</a>
+          <label class="file-label" style="margin:0;">Choose CSV file<input type="file" id="csvFile" accept=".csv,text/csv"></label>
+        </div>
+        <div id="mappingArea" hidden>
+          <div class="section-line">
+            <h3>Map your columns</h3>
+            <button id="previewImport" class="primary" type="button">Preview import</button>
+          </div>
+          <div id="mappingGrid" class="mapping-grid"></div>
+        </div>
+        <div id="previewArea" hidden>
+          <div class="section-line">
+            <div>
+              <h3 style="display:inline-block; margin-right:10px;">Import preview</h3>
+              <span id="previewSummary" class="hint"></span>
+            </div>
+            <button id="confirmImportTop" class="primary" type="button">Save valid rows</button>
+          </div>
+          <div class="table-wrap preview-table-wrap">
+            <table>
+              <thead><tr><th>S.No</th><th>Customer</th><th>Mobile</th><th>Bike</th><th>Registration</th><th>Status</th></tr></thead>
+              <tbody id="previewRows"></tbody>
+            </table>
+          </div>
+          <button id="confirmImport" class="primary" type="button">Save valid rows</button>
+        </div>
+      </div>
+    </section>
 
-  $('tabLogin').onclick = () => {
-    isSignupMode = false;
-    $('tabLogin').classList.add('active');
-    $('tabSignup').classList.remove('active');
-    $('authSubmitBtn').textContent = 'Sign In to Dashboard';
-    $('authMessage').className = 'auth-msg';
-  };
+    <!-- INVOICE MODAL -->
+    <div id="invoiceModal" class="modal-overlay">
+      <div class="modal-content">
+        <div class="section-line no-print">
+          <h3 style="margin:0; color:#155eef;">Service Invoice</h3>
+          <div class="inline-actions">
+            <button type="button" class="primary" style="padding:5px 12px; font-size:13px;" onclick="printInvoice()">Print Invoice</button>
+            <button type="button" class="secondary" style="padding:5px 10px; font-size:13px;" onclick="closeInvoiceModal()">Close</button>
+          </div>
+        </div>
+        <div id="invoiceBody" class="invoice-box" style="margin-top:12px;"></div>
+      </div>
+    </div>
 
-  $('tabSignup').onclick = () => {
-    isSignupMode = true;
-    $('tabSignup').classList.add('active');
-    $('tabLogin').classList.remove('active');
-    $('authSubmitBtn').textContent = 'Create Account in Firebase';
-    $('authMessage').className = 'auth-msg';
-  };
+    <!-- PRINT SHEET FOR SERVICE TRACKING -->
+    <div id="trackingPrintSheet" aria-hidden="true"></div>
+  </main>
 
-  $('authForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const email = $('authEmail').value.trim();
-    const pass = $('authPass').value;
-    const btn = $('authSubmitBtn');
-    btn.disabled = true;
-
-    try {
-      if (isSignupMode) {
-        await createUserWithEmailAndPassword(auth, email, pass);
-        showAuthMsg('Account created! Connecting to dashboard...', false);
-      } else {
-        await signInWithEmailAndPassword(auth, email, pass);
-      }
-    } catch (err) {
-      let msg = err.message;
-      if (err.code === 'auth/email-already-in-use') msg = 'This email is already registered. Switch to Sign In.';
-      else if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') msg = 'Invalid email or password.';
-      else if (err.code === 'auth/invalid-api-key') msg = 'Invalid Firebase API Key. Check firebaseConfig in the HTML file.';
-      else if (err.code === 'auth/operation-not-allowed') msg = 'Enable Email/Password sign-in in your Firebase Console → Authentication.';
-      showAuthMsg(msg, true);
-    } finally {
-      btn.disabled = false;
-    }
-  });
-
-  $('logoutBtn').onclick = () => signOut(auth);
-
-  onAuthStateChanged(auth, (user) => {
-    if (user) {
-      currentUser = user;
-      $('currentUserEmail').textContent = user.email;
-      $('authScreen').classList.add('hidden');
-      $('appScreen').classList.remove('hidden');
-      startRealtimeSync(user.uid);
-    } else {
-      currentUser = null;
-      if (unsubVehicles) unsubVehicles();
-      if (unsubServices) unsubServices();
-      db = { vehicles: [], services: [] };
-      $('appScreen').classList.add('hidden');
-      $('authScreen').classList.remove('hidden');
-    }
-  });
-
-  // --- REALTIME FIRESTORE SYNC ---
-  function startRealtimeSync(userId) {
-    const vehiclesCol = collection(firestore, 'users', userId, 'vehicles');
-    const servicesCol = collection(firestore, 'users', userId, 'services');
-
-    unsubVehicles = onSnapshot(vehiclesCol, (snap) => {
-      db.vehicles = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      render();
-    }, (err) => {
-      console.error('Firestore vehicles error:', err);
-      alert('Firestore read error: Check your Firestore security rules in Firebase Console.');
-    });
-
-    unsubServices = onSnapshot(servicesCol, (snap) => {
-      db.services = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      render();
-    });
-  }
-
-  // --- SERVICE CALCULATIONS & RENDERING ---
-  function addMonths(date, months) {
-    let d = new Date(date + 'T12:00:00');
-    let day = d.getDate();
-    d.setMonth(d.getMonth() + Number(months));
-    if (d.getDate() < day) d.setDate(0);
-    return d.toISOString().slice(0, 10);
-  }
-
-  function dueInfo(v) {
-    let services = db.services
-      .filter(s => s.vehicleId === v.id)
-      .sort((a, b) => b.date.localeCompare(a.date) || Number(b.odo) - Number(a.odo));
-    let last = services[0];
-    if (last) {
-      let km = Number(last.odo) + Number(v.intervalKm || 3000),
-          date = addMonths(last.date, Number(v.intervalMonths || 3));
-      return { km, date, base: 'Last service', last };
-    }
-    let km = Number(v.firstKm || 500),
-        date = addMonths(v.deliveryDate, 3);
-    return { km, date, base: 'Delivery', last: null };
-  }
-
-  function status(v) {
-    let d = dueInfo(v), odo = Number(v.odo || 0), now = today();
-    let kmOver = odo >= d.km, dateOver = now >= d.date;
-    let overdue = odo > d.km || now > d.date;
-    let due = kmOver || dateOver;
-    return { ...d, overdue, due, remainingKm: d.km - odo, remainingDays: Math.ceil((new Date(d.date + 'T00:00:00') - new Date(now + 'T00:00:00')) / 86400000) };
-  }
-
-  function statusTag(v) {
-    let s = status(v);
-    if (s.overdue) return '<span class="tag overdue">OVERDUE</span>';
-    if (s.due) return '<span class="tag due">DUE NOW</span>';
-    return '<span class="tag ok">UPCOMING</span>';
-  }
-
-  function vehicleName(v) {
-    return `${v.name} • ${v.model || 'EV Bike'} • ${v.phone}`;
-  }
-
-  function render() {
-    $('mVehicles').textContent = db.vehicles.length;
-    $('mServices').textContent = db.services.length;
-    let due = db.vehicles.filter(v => status(v).due && !status(v).overdue).length,
-        over = db.vehicles.filter(v => status(v).overdue).length;
-    $('mDue').textContent = due;
-    $('mOver').textContent = over;
-
-    let attention = db.vehicles.filter(v => status(v).due).sort((a, b) => Number(status(b).overdue) - Number(status(a).overdue));
-    $('dashDue').innerHTML = attention.length
-      ? attention.slice(0, 8).map(v => `<p><b>${esc(v.name)}</b> — ${statusTag(v)}<br><span class="muted">${esc(v.phone)} · Due ${status(v).km} km / ${status(v).date}</span></p>`).join('')
-      : '<p class="green">No service reminders at present.</p>';
-
-    let q = ($('customerSearch')?.value || '').toLowerCase();
-    let list = db.vehicles.filter(v => [v.name, v.phone, v.chassis, v.motor, v.model, v.reg].join(' ').toLowerCase().includes(q));
-    $('customerTable').innerHTML = list.length
-      ? `<div class="table-wrap"><table><thead><tr><th>Customer / Vehicle</th><th>Chassis / Motor</th><th>Odometer</th><th>Next Due</th><th>Status</th><th>Action</th></tr></thead><tbody>${list.map(v => `<tr><td><b>${esc(v.name)}</b><br>${esc(v.phone)}<br><span class="muted">${esc(v.model)} ${v.reg ? '· ' + esc(v.reg) : ''}</span></td><td>${esc(v.chassis)}<br>${esc(v.motor)}</td><td>${Number(v.odo || 0).toLocaleString()} km</td><td>${status(v).km.toLocaleString()} km<br>${status(v).date}</td><td>${statusTag(v)}</td><td><button class="btn small" onclick="window.editVehicle('${v.id}')">Edit</button> <button class="btn small danger" onclick="window.deleteVehicle('${v.id}')">Delete</button></td></tr>`).join('')}</tbody></table></div>`
-      : '<div class="empty">No vehicle records found.</div>';
-
-    let options = db.vehicles.map(v => `<option value="${v.id}">${esc(vehicleName(v))}</option>`).join('');
-    let old = $('sVehicle').value;
-    $('sVehicle').innerHTML = '<option value="">Select customer / vehicle</option>' + options;
-    if (db.vehicles.some(v => v.id === old)) $('sVehicle').value = old;
-
-    let follow = db.vehicles.filter(v => status(v).due).filter(v => [v.name, v.phone, v.model].join(' ').toLowerCase().includes(($('followSearch')?.value || '').toLowerCase()));
-    $('followTable').innerHTML = follow.length
-      ? `<div class="table-wrap"><table><thead><tr><th>Customer</th><th>Phone</th><th>Vehicle</th><th>Current km</th><th>Due km / Date</th><th>Status</th><th>Contact</th></tr></thead><tbody>${follow.map(v => `<tr><td>${esc(v.name)}</td><td>${esc(v.phone)}</td><td>${esc(v.model)}</td><td>${Number(v.odo || 0).toLocaleString()}</td><td>${status(v).km.toLocaleString()} km<br>${status(v).date}</td><td>${statusTag(v)}</td><td><a href="tel:${esc(v.phone)}">Call</a></td></tr>`).join('')}</tbody></table></div>`
-      : '<div class="empty">No due or overdue vehicles found.</div>';
-
-    let recent = [...db.services].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
-    $('recentServices').innerHTML = recent.length
-      ? recent.map(s => { let v = db.vehicles.find(x => x.id === s.vehicleId); return `<p><b>${esc(v?.name || 'Deleted vehicle')}</b><br>${esc(s.type)} · ${esc(s.date)} · ${Number(s.odo).toLocaleString()} km<br><span class="muted">${esc(s.remarks)}</span></p>`; }).join('')
-      : 'No service records yet.';
-
-    $('reportSummary').innerHTML = `<p><b>Vehicles:</b> ${db.vehicles.length} &nbsp; <b>Service records:</b> ${db.services.length} &nbsp; <b>Due / Overdue:</b> ${db.vehicles.filter(v => status(v).due).length}</p>`;
-  }
-
-  function clearForm() {
-    $('customerForm').reset();
-    $('editCustomerId').value = '';
-    $('cOdo').value = 0;
-    $('cFirstKm').value = 500;
-    $('cIntervalKm').value = 3000;
-    $('cIntervalMonths').value = 3;
-    $('customerFormTitle').textContent = 'Register Customer & Vehicle';
-  }
-
-  $('customerForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    if (!currentUser) return;
-    let id = $('editCustomerId').value || uid();
-    let v = {
-      id,
-      name: $('cName').value.trim(),
-      phone: $('cPhone').value.trim(),
-      model: $('cModel').value.trim(),
-      deliveryDate: $('cDelivery').value,
-      chassis: $('cChassis').value.trim(),
-      motor: $('cMotor').value.trim(),
-      battery: $('cBattery').value.trim(),
-      charger: $('cCharger').value.trim(),
-      reg: $('cReg').value.trim(),
-      odo: Number($('cOdo').value || 0),
-      firstKm: Number($('cFirstKm').value || 500),
-      intervalKm: Number($('cIntervalKm').value || 3000),
-      intervalMonths: Number($('cIntervalMonths').value || 3),
-      lastDate: $('cLastDate').value,
-      lastOdo: $('cLastOdo').value,
-      notes: $('cNotes').value
-    };
-    await setDoc(doc(firestore, 'users', currentUser.uid, 'vehicles', id), v);
-    clearForm();
-    alert('Vehicle saved to Firebase.');
-  });
-
-  window.editVehicle = function(id) {
-    let v = db.vehicles.find(x => x.id === id);
-    if (!v) return;
-    let map = { cName: 'name', cPhone: 'phone', cModel: 'model', cDelivery: 'deliveryDate', cChassis: 'chassis', cMotor: 'motor', cBattery: 'battery', cCharger: 'charger', cReg: 'reg', cOdo: 'odo', cFirstKm: 'firstKm', cIntervalKm: 'intervalKm', cIntervalMonths: 'intervalMonths', cLastDate: 'lastDate', cLastOdo: 'lastOdo', cNotes: 'notes' };
-    Object.entries(map).forEach(([el, key]) => $(el).value = v[key] ?? '');
-    $('editCustomerId').value = id;
-    $('customerFormTitle').textContent = 'Edit Customer & Vehicle';
-    $('customers').scrollIntoView({ behavior: 'smooth' });
-  };
-
-  window.deleteVehicle = async function(id) {
-    if (!currentUser || !confirm('Delete this vehicle and all its service records?')) return;
-    await deleteDoc(doc(firestore, 'users', currentUser.uid, 'vehicles', id));
-    const related = db.services.filter(s => s.vehicleId === id);
-    for (const s of related) {
-      await deleteDoc(doc(firestore, 'users', currentUser.uid, 'services', s.id));
-    }
-  };
-
-  $('clearCustomer').onclick = clearForm;
-
-  $('serviceForm').addEventListener('submit', async e => {
-    e.preventDefault();
-    if (!currentUser) return;
-    let vehicle = db.vehicles.find(v => v.id === $('sVehicle').value);
-    if (!vehicle) return alert('Select a vehicle.');
-    let sid = uid();
-    let s = {
-      id: sid,
-      vehicleId: vehicle.id,
-      date: $('sDate').value,
-      odo: Number($('sOdo').value),
-      type: $('sType').value,
-      amount: Number($('sAmount').value || 0),
-      remarks: $('sRemarks').value
-    };
-    await setDoc(doc(firestore, 'users', currentUser.uid, 'services', sid), s);
-    const updatedOdo = Math.max(Number(vehicle.odo || 0), s.odo);
-    await setDoc(doc(firestore, 'users', currentUser.uid, 'vehicles', vehicle.id), { ...vehicle, odo: updatedOdo });
-    $('serviceForm').reset();
-    $('sDate').value = today();
-    $('sAmount').value = 0;
-    alert('Service record saved to Firebase.');
-  });
-
-  function csv(filename, rows) {
-    let data = rows.map(r => r.map(x => '"' + String(x ?? '').replace(/"/g, '""') + '"').join(',')).join('\r\n');
-    let blob = new Blob(['\ufeff' + data], { type: 'text/csv;charset=utf-8;' });
-    let a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }
-
-  $('exportVehicles').onclick = () => csv('Mayuran_Vehicles.csv', [['Customer', 'Mobile', 'Model', 'Delivery Date', 'Chassis Number', 'Motor Number', 'Battery Number', 'Charger Number', 'Registration', 'Current Odometer', 'Next Due KM', 'Next Due Date', 'Status', 'Address / Notes'], ...db.vehicles.map(v => [v.name, v.phone, v.model, v.deliveryDate, v.chassis, v.motor, v.battery, v.charger, v.reg, v.odo, status(v).km, status(v).date, status(v).overdue ? 'OVERDUE' : status(v).due ? 'DUE' : 'UPCOMING', v.notes])]);
-  $('exportServices').onclick = () => csv('Mayuran_Service_History.csv', [['Customer', 'Mobile', 'Model', 'Service Date', 'Odometer', 'Service Type', 'Amount', 'Remarks'], ...db.services.map(s => { let v = db.vehicles.find(x => x.id === s.vehicleId) || {}; return [v.name, v.phone, v.model, s.date, s.odo, s.type, s.amount, s.remarks]; })]);
-  $('backup').onclick = () => {
-    let blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-    let a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'Mayuran_Automobiles_Backup.json';
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
-
-  $('restoreFile').onchange = async e => {
-    let f = e.target.files[0];
-    if (!f || !currentUser) return;
-    try {
-      let d = JSON.parse(await f.text());
-      if (!Array.isArray(d.vehicles) || !Array.isArray(d.services)) throw Error();
-      if (confirm('Upload and merge this backup into your Firebase database?')) {
-        for (const v of d.vehicles) {
-          const vid = v.id || uid();
-          await setDoc(doc(firestore, 'users', currentUser.uid, 'vehicles', vid), { ...v, id: vid });
-        }
-        for (const s of d.services) {
-          const sid = s.id || uid();
-          await setDoc(doc(firestore, 'users', currentUser.uid, 'services', sid), { ...s, id: sid });
-        }
-        alert('Backup uploaded to Firebase.');
-      }
-    } catch (err) {
-      alert('Invalid backup file.');
-    }
-    e.target.value = '';
-  };
-
-  document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
-    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
-    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === b.dataset.tab));
-    render();
-  });
-
-  $('customerSearch').addEventListener('input', render);
-  $('followSearch').addEventListener('input', render);
-  $('sDate').value = today();
-</script>
+  <footer>Data is saved in this browser on this device.</footer>
+  <script src="app.js"></script>
 </body>
 </html>
