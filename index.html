@@ -6,6 +6,11 @@
   <title>Showroom Customer &amp; Service Manager</title>
   <link rel="stylesheet" href="styles.css">
   <style>
+    .auth-bar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; padding: 8px 16px; background: #f8fafc; border-bottom: 1px solid #eaecf0; font-size: 13px; color: #344054; }
+    .auth-card { max-width: 400px; margin: 48px auto; padding: 24px; background: #fff; border: 1px solid #d0d5dd; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+    .auth-card h2 { margin-top: 0; margin-bottom: 6px; }
+    .auth-card p { margin-top: 0; color: #667085; font-size: 13px; }
+    .auth-card form { display: flex; flex-direction: column; gap: 12px; }
     .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
     .modal-content { background: #fff; padding: 24px; border-radius: 10px; width: 95%; max-width: 760px; max-height: 88vh; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
     .vehicle-card { border: 1px solid #d0d5dd; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; background: #f9fafb; }
@@ -55,7 +60,6 @@
       html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
       body * { visibility: hidden; }
 
-      /* Invoice Modal Print Mode */
       body.printing-invoice #invoiceModal,
       body.printing-invoice #invoiceModal * { visibility: visible; }
       body.printing-invoice #invoiceModal {
@@ -90,7 +94,6 @@
       body.printing-invoice .invoice-box table th,
       body.printing-invoice .invoice-box table td { padding: 5px 6px !important; font-size: 12px !important; }
 
-      /* Service Tracking Filtered Table Print Mode */
       body.printing-tracking #trackingPrintSheet,
       body.printing-tracking #trackingPrintSheet * { visibility: visible; }
       body.printing-tracking #trackingPrintSheet {
@@ -131,422 +134,439 @@
       <h1>Showroom Manager</h1>
       <p>Customer, service follow-up &amp; master database</p>
     </div>
-    <span class="local-tag">Local database</span>
+    <span class="local-tag">Cloud Firestore</span>
   </header>
 
-  <nav class="tabs" aria-label="Main navigation">
-    <button class="tab active" data-page="dashboard">Dashboard</button>
-    <button class="tab" data-page="customers">Customer database</button>
-    <button class="tab" data-page="services">Service tracking</button>
-    <button class="tab" data-page="history">Service history</button>
-    <button class="tab" data-page="masters">Master data</button>
-    <button class="tab" data-page="import">Import / Export</button>
-  </nav>
+  <div class="auth-bar no-print">
+    <span id="auth-status">Checking login status...</span>
+    <button id="logout-btn" type="button" class="secondary" style="padding: 5px 11px; font-size: 12px; display: none;">Log Out</button>
+  </div>
 
-  <main>
-    <!-- DASHBOARD -->
-    <section id="dashboard" class="page active">
-      <div class="page-heading"><div><h2>Dashboard</h2><p>Overview of customers, vehicles, and service reminders</p></div></div>
-      <div class="stats">
-        <article class="stat"><span>Total customers</span><strong id="totalCustomers">0</strong></article>
-        <article class="stat"><span>Total vehicles</span><strong id="totalVehicles">0</strong></article>
-        <article class="stat"><span>Branches</span><strong id="totalBranches">0</strong></article>
-        <article class="stat"><span style="color:#b42318;">Service due / overdue</span><strong id="dashDueCount">0</strong></article>
-      </div>
-      <section class="panel">
-        <h3>Recently added vehicles</h3>
-        <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Bike, Variant &amp; Color</th><th>Registration</th><th>Branch</th><th>1st Service Due</th></tr></thead><tbody id="recentVehicles"></tbody></table></div>
-        <p id="recentEmpty" class="empty">No vehicles added yet.</p>
+  <!-- LOGIN AREA (shown when logged out) -->
+  <div id="login-section" class="auth-card">
+    <h2>Sign In</h2>
+    <p>Log in with your Firebase account to access Showroom Manager.</p>
+    <form id="login-form">
+      <label for="login-email">Email
+        <input id="login-email" type="email" required autocomplete="username">
+      </label>
+      <label for="login-password">Password
+        <input id="login-password" type="password" required autocomplete="current-password">
+      </label>
+      <button type="submit" class="primary">Log In</button>
+    </form>
+  </div>
+
+  <!-- MAIN APP AREA (shown when logged in) -->
+  <div id="app-section" style="display: none;">
+    <nav class="tabs" aria-label="Main navigation">
+      <button class="tab active" data-page="dashboard">Dashboard</button>
+      <button class="tab" data-page="customers">Customer database</button>
+      <button class="tab" data-page="services">Service tracking</button>
+      <button class="tab" data-page="history">Service history</button>
+      <button class="tab" data-page="masters">Master data</button>
+      <button class="tab" data-page="import">Import / Export</button>
+    </nav>
+
+    <main>
+      <!-- DASHBOARD -->
+      <section id="dashboard" class="page active">
+        <div class="page-heading"><div><h2>Dashboard</h2><p>Overview of customers, vehicles, and service reminders</p></div></div>
+        <div class="stats">
+          <article class="stat"><span>Total customers</span><strong id="totalCustomers">0</strong></article>
+          <article class="stat"><span>Total vehicles</span><strong id="totalVehicles">0</strong></article>
+          <article class="stat"><span>Branches</span><strong id="totalBranches">0</strong></article>
+          <article class="stat"><span style="color:#b42318;">Service due / overdue</span><strong id="dashDueCount">0</strong></article>
+        </div>
+        <section class="panel">
+          <h3>Recently added vehicles</h3>
+          <div class="table-wrap"><table><thead><tr><th>Customer</th><th>Bike, Variant &amp; Color</th><th>Registration</th><th>Branch</th><th>1st Service Due</th></tr></thead><tbody id="recentVehicles"></tbody></table></div>
+          <p id="recentEmpty" class="empty">No vehicles added yet.</p>
+        </section>
       </section>
-    </section>
 
-    <!-- CUSTOMER DATABASE -->
-    <section id="customers" class="page">
-      <div class="page-heading"><div><h2>Customer database</h2><p>Search and manage customer records</p></div><button class="primary" id="goAdd">Add customer</button></div>
-      <div class="filters">
-        <input id="searchInput" placeholder="Search name, mobile, city, bike, variant, chassis, motor or registration">
-        <select id="branchFilter"><option value="">All branches</option></select>
-      </div>
-      <div class="panel table-wrap">
-        <table><thead><tr><th>Customer ID</th><th>Customer</th><th>Mobile</th><th>City</th><th>Branch</th><th>Vehicles</th><th>Actions</th></tr></thead><tbody id="customerRows"></tbody></table>
-        <p id="customerEmpty" class="empty">No matching customers found.</p>
-      </div>
-    </section>
+      <!-- CUSTOMER DATABASE -->
+      <section id="customers" class="page">
+        <div class="page-heading"><div><h2>Customer database</h2><p>Search and manage customer records</p></div><button class="primary" id="goAdd">Add customer</button></div>
+        <div class="filters">
+          <input id="searchInput" placeholder="Search name, mobile, city, bike, variant, chassis, motor or registration">
+          <select id="branchFilter"><option value="">All branches</option></select>
+        </div>
+        <div class="panel table-wrap">
+          <table><thead><tr><th>Customer ID</th><th>Customer</th><th>Mobile</th><th>City</th><th>Branch</th><th>Vehicles</th><th>Actions</th></tr></thead><tbody id="customerRows"></tbody></table>
+          <p id="customerEmpty" class="empty">No matching customers found.</p>
+        </div>
+      </section>
 
-    <!-- ADD / EDIT CUSTOMER -->
-    <section id="add" class="page">
-      <div class="page-heading">
-        <div>
-          <h2 id="formTitle">Add customer</h2>
-          <p>Enter customer details and vehicle bought date (1st service due is tracked at 1 month; new vehicle odometer starts at 0)</p>
-        </div>
-        <div class="inline-actions">
-          <button type="button" class="secondary" style="padding: 8px 12px; font-size: 13px;" onclick="showPage('customers')">← Back to Customers</button>
-          <button type="submit" form="customerForm" class="primary">Save customer</button>
-        </div>
-      </div>
-      <form id="customerForm" class="panel form-panel">
-        <input type="hidden" id="editingId">
-        <h3>Customer details</h3>
-        <div class="form-grid">
-          <label>Customer name *<input id="customerName" required></label>
-          <label>Mobile number 1 *
-            <input id="mobile1" required maxlength="10" placeholder="10 digits">
-            <span id="warn-mobile1" class="warn-text">Enter 10 digit mobile number.</span>
-          </label>
-          <label>Mobile number 2
-            <input id="mobile2" maxlength="10" placeholder="10 digits">
-            <span id="warn-mobile2" class="warn-text">Enter 10 digit mobile number.</span>
-          </label>
-          <label>Email ID<input id="email" type="email"></label>
-          <label>City<input id="city"></label>
-          <div class="branch-field-wrap">
-            <label for="branch">Branch *</label>
-            <div class="field-with-plus">
-              <select id="branch" required></select>
-              <button type="button" class="secondary plus-btn" id="quickAddBranchBtn" title="Add new branch">+</button>
-            </div>
-            <div id="quickBranchBox" style="display:none; margin-top:6px; padding:8px; border:1px solid #d0d5dd; border-radius:6px; background:#f9fafb;">
-              <div class="field-with-plus">
-                <input type="text" id="quickBranchInput" placeholder="New branch name">
-                <button type="button" class="primary" id="saveQuickBranchBtn" style="padding:6px 10px; font-size:12px;">Save</button>
-                <button type="button" class="secondary" id="cancelQuickBranchBtn" style="padding:6px 9px; font-size:12px;">Cancel</button>
-              </div>
-              <div id="warn-quickBranch" class="warn-text">Branch already exists!</div>
-            </div>
+      <!-- ADD / EDIT CUSTOMER -->
+      <section id="add" class="page">
+        <div class="page-heading">
+          <div>
+            <h2 id="formTitle">Add customer</h2>
+            <p>Enter customer details and vehicle bought date (1st service due is tracked at 1 month; new vehicle odometer starts at 0)</p>
           </div>
-        </div>
-
-        <div class="section-line"><h3>Vehicle details</h3><button type="button" class="secondary" id="addVehicle" style="padding:6px 12px; font-size:13px;">+ Add another vehicle</button></div>
-        <div id="vehicleList"></div>
-        <div class="form-actions"><button type="submit" class="primary">Save customer</button><button type="button" class="secondary" id="cancelEdit">Clear</button></div>
-        <p id="formMessage" class="message" role="status"></p>
-      </form>
-    </section>
-
-    <!-- SERVICE TRACKING -->
-    <section id="services" class="page">
-      <div class="page-heading">
-        <div>
-          <h2>Service Tracking &amp; Follow-up</h2>
-          <p>First service is 1 month from bought date; subsequent services follow service history</p>
-        </div>
-        <button type="button" class="secondary print-icon-btn" id="printTrackingBtn" title="Print filtered service tracking list">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="6 9 6 2 18 2 18 9"></polyline>
-            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-            <rect x="6" y="14" width="12" height="8"></rect>
-          </svg>
-          <span>Print</span>
-        </button>
-      </div>
-      <div class="stats">
-        <article class="stat"><span style="color:#b42318;">Overdue</span><strong id="svcOverdue">0</strong></article>
-        <article class="stat"><span style="color:#eaaa08;">Due Today</span><strong id="svcToday">0</strong></article>
-        <article class="stat"><span style="color:#155eef;">Upcoming (30 days)</span><strong id="svcUpcoming">0</strong></article>
-      </div>
-      <div class="filters">
-        <select id="serviceFilter">
-          <option value="all">All Dates</option>
-          <option value="today">Due Today</option>
-          <option value="overdue">Overdue</option>
-          <option value="upcoming">Upcoming</option>
-        </select>
-        <select id="callStatusFilter">
-          <option value="all">All Call Statuses</option>
-          <option value="Pending">Pending</option>
-          <option value="Called">Called</option>
-          <option value="No Answer">No Answer</option>
-          <option value="Booked">Booked</option>
-        </select>
-      </div>
-      <div class="panel table-wrap">
-        <table>
-          <thead><tr><th>Customer</th><th>Mobile</th><th>Bike</th><th>Reg No</th><th>Next Service Due</th><th>Call Status</th><th>Comments</th><th>Actions</th></tr></thead>
-          <tbody id="serviceRows"></tbody>
-        </table>
-        <p id="serviceEmpty" class="empty">No vehicles found.</p>
-      </div>
-    </section>
-
-    <!-- ADD / EDIT SERVICE FORM PAGE -->
-    <section id="add-service" class="page">
-      <div class="page-heading">
-        <div>
-          <h2 id="svcFormTitle">Record Service</h2>
-          <p>Next service due date is calculated automatically from Service Date and Next Service Interval</p>
-        </div>
-        <button type="button" class="secondary" style="padding: 8px 12px; font-size: 13px;" onclick="showPage('history')">← Back to Service History</button>
-      </div>
-      <form id="serviceForm" class="panel form-panel">
-        <input type="hidden" id="svcEditId">
-        <input type="hidden" id="svcReg">
-        <input type="hidden" id="svcIndex">
-
-        <div class="form-grid-2" style="margin-bottom: 12px;">
-          <label>Customer *
-            <select id="svcCustomerSelect" required></select>
-          </label>
-          <label>Vehicle *
-            <select id="svcVehicleSelect" required></select>
-          </label>
-        </div>
-        <h3 id="svcVehicleTitle" style="color:#155eef; margin-bottom: 8px;">Select a customer &amp; vehicle</h3>
-        <div id="svcVehicleMeta" class="hint" style="margin: 0 0 12px;"></div>
-
-        <div class="form-grid">
-          <label>Service Date *<input type="date" id="svcDate" required></label>
-          <label>Service Type *
-            <select id="svcType" required>
-              <option value="First Service">First Service</option>
-              <option value="General Service">General Service</option>
-            </select>
-          </label>
-          <label>Odometer Reading (km)<input type="number" min="0" id="svcOdo" placeholder="Optional km reading"></label>
-          <label>Labour Charges (₹)<input type="number" min="0" step="0.01" id="svcLabour" value="0"></label>
-          <label>Next Service Interval (Months)
-            <select id="svcIntervalDropdown">
-              <option value="3" selected>3 Months (Default)</option>
-              <option value="1">1 Month</option>
-              <option value="6">6 Months</option>
-              <option value="9">9 Months</option>
-              <option value="12">12 Months</option>
-            </select>
-          </label>
-        </div>
-
-        <div style="margin-top: 16px;">
-          <div class="section-line" style="margin-bottom: 8px;">
-            <h3 style="margin:0;">Parts Replaced (Multi-select) &amp; Amount</h3>
-            <button type="button" class="secondary plus-btn" id="toggleAddPartBox" title="Add new part">+</button>
-          </div>
-          <div id="addPartBox" style="display:none; margin-bottom:10px; padding:10px; border:1px solid #d0d5dd; border-radius:6px; background:#f9fafb;">
-            <div class="form-grid-2" style="align-items:end;">
-              <label>New Part Name *<input type="text" id="newPartName" placeholder="e.g. Brake lever"></label>
-              <label>Default Amount (₹)<input type="number" min="0" step="0.01" id="newPartPrice" value="0"></label>
-            </div>
-            <div class="inline-actions" style="margin-top:8px;">
-              <button type="button" class="primary" id="saveNewPartBtn" style="padding:6px 12px; font-size:12px;">Add Part</button>
-              <button type="button" class="secondary" id="cancelNewPartBtn" style="padding:6px 10px; font-size:12px;">Cancel</button>
-            </div>
-            <div id="warn-duplicatePart" class="warn-text">Warning: This part already exists in the parts list!</div>
-          </div>
-
-          <div style="margin-bottom: 8px;">
-            <input type="text" id="partSearchInput" placeholder="Search part name to filter list..." style="width:100%;">
-          </div>
-
-          <div id="partsChecklist" class="parts-checklist"></div>
-
-          <div class="form-grid-2" style="margin-top: 12px;">
-            <label>Total Parts Amount (₹)
-              <input type="number" min="0" step="0.01" id="svcPartsTotal" readonly style="background:#f9fafb; font-weight:600;">
-            </label>
-            <label>Total Service Bill (₹)
-              <input type="number" min="0" step="0.01" id="svcGrandTotal" readonly style="background:#f9fafb; font-weight:700;">
-            </label>
-          </div>
-        </div>
-
-        <div class="form-actions">
-          <button type="submit" class="primary">Save Service</button>
-          <button type="button" class="secondary" onclick="showPage('history')">Cancel</button>
-        </div>
-      </form>
-    </section>
-
-    <!-- SERVICE HISTORY PAGE (Single Customer / Vehicle Filter + Admin Edit / Delete / Invoice) -->
-    <section id="history" class="page">
-      <div class="page-heading">
-        <div>
-          <h2>Service History &amp; Invoices</h2>
-          <p>View service history for a selected customer/vehicle, edit or delete records, and generate invoices</p>
-        </div>
-        <button type="button" class="primary" id="openNewServiceFromHistory">+ Add service record</button>
-      </div>
-      <div id="customerFilterBanner" class="customer-filter-banner">
-        <span id="customerFilterLabel">Showing service data for selected customer</span>
-        <button type="button" class="secondary" style="padding:5px 10px; font-size:12px;" onclick="clearHistoryCustomerFilter()">Show All Customers</button>
-      </div>
-      <div class="filters">
-        <select id="historyCustomerSelect"><option value="">Select customer (one user)</option></select>
-        <input id="historySearch" placeholder="Search reg no, service type, or parts">
-        <select id="historyTypeFilter">
-          <option value="all">All Service Types</option>
-          <option value="First Service">First Service</option>
-          <option value="General Service">General Service</option>
-        </select>
-      </div>
-      <div class="panel table-wrap">
-        <table>
-          <thead><tr><th>Date</th><th>Customer</th><th>Vehicle</th><th>Type</th><th>Parts &amp; Amounts</th><th>Labour</th><th>Total</th><th>Next Due</th><th>Actions</th></tr></thead>
-          <tbody id="historyRows"></tbody>
-        </table>
-        <p id="historyEmpty" class="empty">Select a customer or add a service record to view service history.</p>
-      </div>
-    </section>
-
-    <!-- MASTER DATA TAB -->
-    <section id="masters" class="page">
-      <div class="page-heading"><div><h2>Master Data</h2><p>Press Enter or click + to add items; manage branches, models, variants, colors, parts, and invoice settings</p></div></div>
-      <div class="master-grid">
-        <!-- Branches -->
-        <div class="panel">
-          <h3>Branches</h3>
-          <div class="field-with-plus">
-            <input id="masterBranchInput" placeholder="Add branch name &amp; press Enter">
-            <button type="button" class="primary plus-btn" id="addMasterBranchBtn">+</button>
-          </div>
-          <div id="warn-masterBranch" class="warn-text">Warning: Branch already exists!</div>
-          <ul id="masterBranchList" class="master-list"></ul>
-        </div>
-
-        <!-- Bike Models -->
-        <div class="panel">
-          <h3>Bike Models</h3>
-          <div class="field-with-plus">
-            <input id="masterModelInput" placeholder="Add bike model &amp; press Enter">
-            <button type="button" class="primary plus-btn" id="addMasterModelBtn">+</button>
-          </div>
-          <div id="warn-masterModel" class="warn-text">Warning: Bike model already exists!</div>
-          <ul id="masterModelList" class="master-list"></ul>
-        </div>
-
-        <!-- Bike Variants -->
-        <div class="panel">
-          <h3>Bike Variants</h3>
-          <div class="field-with-plus">
-            <input id="masterVariantInput" placeholder="Add bike variant &amp; press Enter">
-            <button type="button" class="primary plus-btn" id="addMasterVariantBtn">+</button>
-          </div>
-          <div id="warn-masterVariant" class="warn-text">Warning: Bike variant already exists!</div>
-          <ul id="masterVariantList" class="master-list"></ul>
-        </div>
-
-        <!-- Bike Colors -->
-        <div class="panel">
-          <h3>Bike Colors</h3>
-          <div class="field-with-plus">
-            <input id="masterColorInput" placeholder="Add bike color &amp; press Enter">
-            <button type="button" class="primary plus-btn" id="addMasterColorBtn">+</button>
-          </div>
-          <div id="warn-masterColor" class="warn-text">Warning: Bike color already exists!</div>
-          <ul id="masterColorList" class="master-list"></ul>
-        </div>
-
-        <!-- Parts & Default Amounts -->
-        <div class="panel">
-          <h3>Parts &amp; Default Price (₹)</h3>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <input id="masterPartNameInput" placeholder="Part name" style="flex:2; min-width:130px;">
-            <input id="masterPartPriceInput" type="number" min="0" step="0.01" placeholder="₹ Price" style="width:95px;">
-            <button type="button" class="primary plus-btn" id="addMasterPartBtn">+</button>
-          </div>
-          <div id="warn-masterPart" class="warn-text">Warning: Part already exists!</div>
-          <ul id="masterPartList" class="master-list"></ul>
-        </div>
-
-        <!-- Invoice High-Level Settings -->
-        <div class="panel">
-          <h3>Invoice High-Level Settings</h3>
-          <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
-            <label>Showroom / Shop Name
-              <input type="text" id="invShopName" placeholder="Mayuran Automobiles">
-            </label>
-            <label>Tagline / Subtitle
-              <input type="text" id="invSubtitle" placeholder="Two-Wheeler Multi-Brand Sales, Service &amp; Spares">
-            </label>
-            <div>
-              <label style="margin-bottom:4px; display:block;">Branch Contact Numbers</label>
-              <div id="branchContactList" class="branch-contact-box"></div>
-            </div>
-            <label>Fallback / Default Contact Number
-              <input type="text" id="invContact" placeholder="e.g. 8903332298">
-            </label>
-            <label>Address / GSTIN (Optional)
-              <input type="text" id="invAddress" placeholder="Showroom address or GSTIN">
-            </label>
-            <label>Invoice / Job Card Prefix
-              <input type="text" id="invPrefix" placeholder="MA-">
-            </label>
-            <label>Customer Signature Label
-              <input type="text" id="invCustomerSignLabel" placeholder="Customer Signature">
-            </label>
-            <label>Authorized Signatory Label
-              <input type="text" id="invAuthSignLabel" placeholder="Authorized Signatory - Mayuran Automobiles">
-            </label>
-            <label>Footer Note / Terms (Optional)
-              <input type="text" id="invFooterNote" placeholder="Thank you for your business!">
-            </label>
-            <div class="inline-actions">
-              <button type="button" class="primary" id="saveInvoiceSettingsBtn" style="padding:7px 14px; font-size:13px;">Save Invoice Settings</button>
-              <span id="invSettingsSavedMsg" style="color:#067647; font-size:12px; font-weight:600; display:none;">Saved!</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- IMPORT / EXPORT -->
-    <section id="import" class="page">
-      <div class="page-heading"><div><h2>Import &amp; Export Data</h2><p>Upload CSV with column mapping, export reports, or backup/restore JSON</p></div></div>
-      <div class="panel import-panel">
-        <div class="export-bar">
-          <button type="button" class="secondary" id="exportCustomersCsv">Export Customers &amp; Vehicles (CSV)</button>
-          <button type="button" class="secondary" id="exportServicesCsv">Export Service History (CSV)</button>
-          <button type="button" class="secondary" id="downloadJsonBackup">Download Full Backup (JSON)</button>
-          <label class="secondary" style="cursor:pointer; display:inline-block; margin:0; padding:9px 15px; border-radius:7px; font-size:14px;">Restore Backup (JSON)<input type="file" id="restoreJsonFile" accept=".json,application/json" hidden></label>
-        </div>
-        <p class="hint">Use a CSV file. Each row represents one customer and one vehicle. Dates in CSV can use DD-MM-YYYY or YYYY-MM-DD.</p>
-        <div class="inline-actions" style="margin-bottom: 10px;">
-          <a href="data:text/csv;charset=utf-8,Customer%20name%2CMobile%20number%201%2CMobile%20number%202%2CEmail%20ID%2CCity%2CBranch%2CBike%20model%2CBike%20variant%2CBike%20color%2CRegistration%20number%2CBought%20date%2CChassis%20number%2CMotor%20number%2CBattery%20number%2CCharger%20number%0AJohn%20Doe%2C9876543210%2C%2Cjohn%40example.com%2CSalem%2CAmmapettai%2CEV%20Scooter%2CStandard%2CMatte%20Blue%2CTN56AB1234%2C20-10-2026%2CCHS001%2CMTR001%2CBAT001%2CCHG001" download="sample_template.csv" class="secondary" style="display:inline-block; text-decoration:none; padding:8px 14px; border-radius:7px; font-size:14px;">Download sample CSV template</a>
-          <label class="file-label" style="margin:0;">Choose CSV file<input type="file" id="csvFile" accept=".csv,text/csv"></label>
-        </div>
-        <div id="mappingArea" hidden>
-          <div class="section-line">
-            <h3>Map your columns</h3>
-            <button id="previewImport" class="primary" type="button">Preview import</button>
-          </div>
-          <div id="mappingGrid" class="mapping-grid"></div>
-        </div>
-        <div id="previewArea" hidden>
-          <div class="section-line">
-            <div>
-              <h3 style="display:inline-block; margin-right:10px;">Import preview</h3>
-              <span id="previewSummary" class="hint"></span>
-            </div>
-            <button id="confirmImportTop" class="primary" type="button">Save valid rows</button>
-          </div>
-          <div class="table-wrap preview-table-wrap">
-            <table>
-              <thead><tr><th>S.No</th><th>Customer</th><th>Mobile</th><th>Bike</th><th>Registration</th><th>Status</th></tr></thead>
-              <tbody id="previewRows"></tbody>
-            </table>
-          </div>
-          <button id="confirmImport" class="primary" type="button">Save valid rows</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- INVOICE MODAL -->
-    <div id="invoiceModal" class="modal-overlay">
-      <div class="modal-content">
-        <div class="section-line no-print">
-          <h3 style="margin:0; color:#155eef;">Service Invoice</h3>
           <div class="inline-actions">
-            <button type="button" class="primary" style="padding:5px 12px; font-size:13px;" onclick="printInvoice()">Print Invoice</button>
-            <button type="button" class="secondary" style="padding:5px 10px; font-size:13px;" onclick="closeInvoiceModal()">Close</button>
+            <button type="button" class="secondary" style="padding: 8px 12px; font-size: 13px;" onclick="showPage('customers')">← Back to Customers</button>
+            <button type="submit" form="customerForm" class="primary">Save customer</button>
           </div>
         </div>
-        <div id="invoiceBody" class="invoice-box" style="margin-top:12px;"></div>
+        <form id="customerForm" class="panel form-panel">
+          <input type="hidden" id="editingId">
+          <h3>Customer details</h3>
+          <div class="form-grid">
+            <label>Customer name *<input id="customerName" required></label>
+            <label>Mobile number 1 *
+              <input id="mobile1" required maxlength="10" placeholder="10 digits">
+              <span id="warn-mobile1" class="warn-text">Enter 10 digit mobile number.</span>
+            </label>
+            <label>Mobile number 2
+              <input id="mobile2" maxlength="10" placeholder="10 digits">
+              <span id="warn-mobile2" class="warn-text">Enter 10 digit mobile number.</span>
+            </label>
+            <label>Email ID<input id="email" type="email"></label>
+            <label>City<input id="city"></label>
+            <div class="branch-field-wrap">
+              <label for="branch">Branch *</label>
+              <div class="field-with-plus">
+                <select id="branch" required></select>
+                <button type="button" class="secondary plus-btn" id="quickAddBranchBtn" title="Add new branch">+</button>
+              </div>
+              <div id="quickBranchBox" style="display:none; margin-top:6px; padding:8px; border:1px solid #d0d5dd; border-radius:6px; background:#f9fafb;">
+                <div class="field-with-plus">
+                  <input type="text" id="quickBranchInput" placeholder="New branch name">
+                  <button type="button" class="primary" id="saveQuickBranchBtn" style="padding:6px 10px; font-size:12px;">Save</button>
+                  <button type="button" class="secondary" id="cancelQuickBranchBtn" style="padding:6px 9px; font-size:12px;">Cancel</button>
+                </div>
+                <div id="warn-quickBranch" class="warn-text">Branch already exists!</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-line"><h3>Vehicle details</h3><button type="button" class="secondary" id="addVehicle" style="padding:6px 12px; font-size:13px;">+ Add another vehicle</button></div>
+          <div id="vehicleList"></div>
+          <div class="form-actions"><button type="submit" class="primary">Save customer</button><button type="button" class="secondary" id="cancelEdit">Clear</button></div>
+          <p id="formMessage" class="message" role="status"></p>
+        </form>
+      </section>
+
+      <!-- SERVICE TRACKING -->
+      <section id="services" class="page">
+        <div class="page-heading">
+          <div>
+            <h2>Service Tracking &amp; Follow-up</h2>
+            <p>First service is 1 month from bought date; subsequent services follow service history</p>
+          </div>
+          <button type="button" class="secondary print-icon-btn" id="printTrackingBtn" title="Print filtered service tracking list">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+            <span>Print</span>
+          </button>
+        </div>
+        <div class="stats">
+          <article class="stat"><span style="color:#b42318;">Overdue</span><strong id="svcOverdue">0</strong></article>
+          <article class="stat"><span style="color:#eaaa08;">Due Today</span><strong id="svcToday">0</strong></article>
+          <article class="stat"><span style="color:#155eef;">Upcoming (30 days)</span><strong id="svcUpcoming">0</strong></article>
+        </div>
+        <div class="filters">
+          <select id="serviceFilter">
+            <option value="all">All Dates</option>
+            <option value="today">Due Today</option>
+            <option value="overdue">Overdue</option>
+            <option value="upcoming">Upcoming</option>
+          </select>
+          <select id="callStatusFilter">
+            <option value="all">All Call Statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="Called">Called</option>
+            <option value="No Answer">No Answer</option>
+            <option value="Booked">Booked</option>
+          </select>
+        </div>
+        <div class="panel table-wrap">
+          <table>
+            <thead><tr><th>Customer</th><th>Mobile</th><th>Bike</th><th>Reg No</th><th>Next Service Due</th><th>Call Status</th><th>Comments</th><th>Actions</th></tr></thead>
+            <tbody id="serviceRows"></tbody>
+          </table>
+          <p id="serviceEmpty" class="empty">No vehicles found.</p>
+        </div>
+      </section>
+
+      <!-- ADD / EDIT SERVICE FORM PAGE -->
+      <section id="add-service" class="page">
+        <div class="page-heading">
+          <div>
+            <h2 id="svcFormTitle">Record Service</h2>
+            <p>Next service due date is calculated automatically from Service Date and Next Service Interval</p>
+          </div>
+          <button type="button" class="secondary" style="padding: 8px 12px; font-size: 13px;" onclick="showPage('history')">← Back to Service History</button>
+        </div>
+        <form id="serviceForm" class="panel form-panel">
+          <input type="hidden" id="svcEditId">
+          <input type="hidden" id="svcReg">
+          <input type="hidden" id="svcIndex">
+
+          <div class="form-grid-2" style="margin-bottom: 12px;">
+            <label>Customer *
+              <select id="svcCustomerSelect" required></select>
+            </label>
+            <label>Vehicle *
+              <select id="svcVehicleSelect" required></select>
+            </label>
+          </div>
+          <h3 id="svcVehicleTitle" style="color:#155eef; margin-bottom: 8px;">Select a customer &amp; vehicle</h3>
+          <div id="svcVehicleMeta" class="hint" style="margin: 0 0 12px;"></div>
+
+          <div class="form-grid">
+            <label>Service Date *<input type="date" id="svcDate" required></label>
+            <label>Service Type *
+              <select id="svcType" required>
+                <option value="First Service">First Service</option>
+                <option value="General Service">General Service</option>
+              </select>
+            </label>
+            <label>Odometer Reading (km)<input type="number" min="0" id="svcOdo" placeholder="Optional km reading"></label>
+            <label>Labour Charges (₹)<input type="number" min="0" step="0.01" id="svcLabour" value="0"></label>
+            <label>Next Service Interval (Months)
+              <select id="svcIntervalDropdown">
+                <option value="3" selected>3 Months (Default)</option>
+                <option value="1">1 Month</option>
+                <option value="6">6 Months</option>
+                <option value="9">9 Months</option>
+                <option value="12">12 Months</option>
+              </select>
+            </label>
+          </div>
+
+          <div style="margin-top: 16px;">
+            <div class="section-line" style="margin-bottom: 8px;">
+              <h3 style="margin:0;">Parts Replaced (Multi-select) &amp; Amount</h3>
+              <button type="button" class="secondary plus-btn" id="toggleAddPartBox" title="Add new part">+</button>
+            </div>
+            <div id="addPartBox" style="display:none; margin-bottom:10px; padding:10px; border:1px solid #d0d5dd; border-radius:6px; background:#f9fafb;">
+              <div class="form-grid-2" style="align-items:end;">
+                <label>New Part Name *<input type="text" id="newPartName" placeholder="e.g. Brake lever"></label>
+                <label>Default Amount (₹)<input type="number" min="0" step="0.01" id="newPartPrice" value="0"></label>
+              </div>
+              <div class="inline-actions" style="margin-top:8px;">
+                <button type="button" class="primary" id="saveNewPartBtn" style="padding:6px 12px; font-size:12px;">Add Part</button>
+                <button type="button" class="secondary" id="cancelNewPartBtn" style="padding:6px 10px; font-size:12px;">Cancel</button>
+              </div>
+              <div id="warn-duplicatePart" class="warn-text">Warning: This part already exists in the parts list!</div>
+            </div>
+
+            <div style="margin-bottom: 8px;">
+              <input type="text" id="partSearchInput" placeholder="Search part name to filter list..." style="width:100%;">
+            </div>
+
+            <div id="partsChecklist" class="parts-checklist"></div>
+
+            <div class="form-grid-2" style="margin-top: 12px;">
+              <label>Total Parts Amount (₹)
+                <input type="number" min="0" step="0.01" id="svcPartsTotal" readonly style="background:#f9fafb; font-weight:600;">
+              </label>
+              <label>Total Service Bill (₹)
+                <input type="number" min="0" step="0.01" id="svcGrandTotal" readonly style="background:#f9fafb; font-weight:700;">
+              </label>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="primary">Save Service</button>
+            <button type="button" class="secondary" onclick="showPage('history')">Cancel</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- SERVICE HISTORY PAGE -->
+      <section id="history" class="page">
+        <div class="page-heading">
+          <div>
+            <h2>Service History &amp; Invoices</h2>
+            <p>View service history for a selected customer/vehicle, edit or delete records, and generate invoices</p>
+          </div>
+          <button type="button" class="primary" id="openNewServiceFromHistory">+ Add service record</button>
+        </div>
+        <div id="customerFilterBanner" class="customer-filter-banner">
+          <span id="customerFilterLabel">Showing service data for selected customer</span>
+          <button type="button" class="secondary" style="padding:5px 10px; font-size:12px;" onclick="clearHistoryCustomerFilter()">Show All Customers</button>
+        </div>
+        <div class="filters">
+          <select id="historyCustomerSelect"><option value="">Select customer (one user)</option></select>
+          <input id="historySearch" placeholder="Search reg no, service type, or parts">
+          <select id="historyTypeFilter">
+            <option value="all">All Service Types</option>
+            <option value="First Service">First Service</option>
+            <option value="General Service">General Service</option>
+          </select>
+        </div>
+        <div class="panel table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Customer</th><th>Vehicle</th><th>Type</th><th>Parts &amp; Amounts</th><th>Labour</th><th>Total</th><th>Next Due</th><th>Actions</th></tr></thead>
+            <tbody id="historyRows"></tbody>
+          </table>
+          <p id="historyEmpty" class="empty">Select a customer or add a service record to view service history.</p>
+        </div>
+      </section>
+
+      <!-- MASTER DATA TAB -->
+      <section id="masters" class="page">
+        <div class="page-heading"><div><h2>Master Data</h2><p>Press Enter or click + to add items; manage branches, models, variants, colors, parts, and invoice settings</p></div></div>
+        <div class="master-grid">
+          <div class="panel">
+            <h3>Branches</h3>
+            <div class="field-with-plus">
+              <input id="masterBranchInput" placeholder="Add branch name &amp; press Enter">
+              <button type="button" class="primary plus-btn" id="addMasterBranchBtn">+</button>
+            </div>
+            <div id="warn-masterBranch" class="warn-text">Warning: Branch already exists!</div>
+            <ul id="masterBranchList" class="master-list"></ul>
+          </div>
+
+          <div class="panel">
+            <h3>Bike Models</h3>
+            <div class="field-with-plus">
+              <input id="masterModelInput" placeholder="Add bike model &amp; press Enter">
+              <button type="button" class="primary plus-btn" id="addMasterModelBtn">+</button>
+            </div>
+            <div id="warn-masterModel" class="warn-text">Warning: Bike model already exists!</div>
+            <ul id="masterModelList" class="master-list"></ul>
+          </div>
+
+          <div class="panel">
+            <h3>Bike Variants</h3>
+            <div class="field-with-plus">
+              <input id="masterVariantInput" placeholder="Add bike variant &amp; press Enter">
+              <button type="button" class="primary plus-btn" id="addMasterVariantBtn">+</button>
+            </div>
+            <div id="warn-masterVariant" class="warn-text">Warning: Bike variant already exists!</div>
+            <ul id="masterVariantList" class="master-list"></ul>
+          </div>
+
+          <div class="panel">
+            <h3>Bike Colors</h3>
+            <div class="field-with-plus">
+              <input id="masterColorInput" placeholder="Add bike color &amp; press Enter">
+              <button type="button" class="primary plus-btn" id="addMasterColorBtn">+</button>
+            </div>
+            <div id="warn-masterColor" class="warn-text">Warning: Bike color already exists!</div>
+            <ul id="masterColorList" class="master-list"></ul>
+          </div>
+
+          <div class="panel">
+            <h3>Parts &amp; Default Price (₹)</h3>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <input id="masterPartNameInput" placeholder="Part name" style="flex:2; min-width:130px;">
+              <input id="masterPartPriceInput" type="number" min="0" step="0.01" placeholder="₹ Price" style="width:95px;">
+              <button type="button" class="primary plus-btn" id="addMasterPartBtn">+</button>
+            </div>
+            <div id="warn-masterPart" class="warn-text">Warning: Part already exists!</div>
+            <ul id="masterPartList" class="master-list"></ul>
+          </div>
+
+          <div class="panel">
+            <h3>Invoice High-Level Settings</h3>
+            <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px;">
+              <label>Showroom / Shop Name
+                <input type="text" id="invShopName" placeholder="Mayuran Automobiles">
+              </label>
+              <label>Tagline / Subtitle
+                <input type="text" id="invSubtitle" placeholder="Two-Wheeler Multi-Brand Sales, Service &amp; Spares">
+              </label>
+              <div>
+                <label style="margin-bottom:4px; display:block;">Branch Contact Numbers</label>
+                <div id="branchContactList" class="branch-contact-box"></div>
+              </div>
+              <label>Fallback / Default Contact Number
+                <input type="text" id="invContact" placeholder="e.g. 8903332298">
+              </label>
+              <label>Address / GSTIN (Optional)
+                <input type="text" id="invAddress" placeholder="Showroom address or GSTIN">
+              </label>
+              <label>Invoice / Job Card Prefix
+                <input type="text" id="invPrefix" placeholder="MA-">
+              </label>
+              <label>Customer Signature Label
+                <input type="text" id="invCustomerSignLabel" placeholder="Customer Signature">
+              </label>
+              <label>Authorized Signatory Label
+                <input type="text" id="invAuthSignLabel" placeholder="Authorized Signatory - Mayuran Automobiles">
+              </label>
+              <label>Footer Note / Terms (Optional)
+                <input type="text" id="invFooterNote" placeholder="Thank you for your business!">
+              </label>
+              <div class="inline-actions">
+                <button type="button" class="primary" id="saveInvoiceSettingsBtn" style="padding:7px 14px; font-size:13px;">Save Invoice Settings</button>
+                <span id="invSettingsSavedMsg" style="color:#067647; font-size:12px; font-weight:600; display:none;">Saved!</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- IMPORT / EXPORT -->
+      <section id="import" class="page">
+        <div class="page-heading"><div><h2>Import &amp; Export Data</h2><p>Upload CSV with column mapping, export reports, or backup/restore JSON</p></div></div>
+        <div class="panel import-panel">
+          <div class="export-bar">
+            <button type="button" class="secondary" id="exportCustomersCsv">Export Customers &amp; Vehicles (CSV)</button>
+            <button type="button" class="secondary" id="exportServicesCsv">Export Service History (CSV)</button>
+            <button type="button" class="secondary" id="downloadJsonBackup">Download Full Backup (JSON)</button>
+            <label class="secondary" style="cursor:pointer; display:inline-block; margin:0; padding:9px 15px; border-radius:7px; font-size:14px;">Restore Backup (JSON)<input type="file" id="restoreJsonFile" accept=".json,application/json" hidden></label>
+          </div>
+          <p class="hint">Use a CSV file. Each row represents one customer and one vehicle. Dates in CSV can use DD-MM-YYYY or YYYY-MM-DD.</p>
+          <div class="inline-actions" style="margin-bottom: 10px;">
+            <a href="data:text/csv;charset=utf-8,Customer%20name%2CMobile%20number%201%2CMobile%20number%202%2CEmail%20ID%2CCity%2CBranch%2CBike%20model%2CBike%20variant%2CBike%20color%2CRegistration%20number%2CBought%20date%2CChassis%20number%2CMotor%20number%2CBattery%20number%2CCharger%20number%0AJohn%20Doe%2C9876543210%2C%2Cjohn%40example.com%2CSalem%2CAmmapettai%2CEV%20Scooter%2CStandard%2CMatte%20Blue%2CTN56AB1234%2C20-10-2026%2CCHS001%2CMTR001%2CBAT001%2CCHG001" download="sample_template.csv" class="secondary" style="display:inline-block; text-decoration:none; padding:8px 14px; border-radius:7px; font-size:14px;">Download sample CSV template</a>
+            <label class="file-label" style="margin:0;">Choose CSV file<input type="file" id="csvFile" accept=".csv,text/csv"></label>
+          </div>
+          <div id="mappingArea" hidden>
+            <div class="section-line">
+              <h3>Map your columns</h3>
+              <button id="previewImport" class="primary" type="button">Preview import</button>
+            </div>
+            <div id="mappingGrid" class="mapping-grid"></div>
+          </div>
+          <div id="previewArea" hidden>
+            <div class="section-line">
+              <div>
+                <h3 style="display:inline-block; margin-right:10px;">Import preview</h3>
+                <span id="previewSummary" class="hint"></span>
+              </div>
+              <button id="confirmImportTop" class="primary" type="button">Save valid rows</button>
+            </div>
+            <div class="table-wrap preview-table-wrap">
+              <table>
+                <thead><tr><th>S.No</th><th>Customer</th><th>Mobile</th><th>Bike</th><th>Registration</th><th>Status</th></tr></thead>
+                <tbody id="previewRows"></tbody>
+              </table>
+            </div>
+            <button id="confirmImport" class="primary" type="button">Save valid rows</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- INVOICE MODAL -->
+      <div id="invoiceModal" class="modal-overlay">
+        <div class="modal-content">
+          <div class="section-line no-print">
+            <h3 style="margin:0; color:#155eef;">Service Invoice</h3>
+            <div class="inline-actions">
+              <button type="button" class="primary" style="padding:5px 12px; font-size:13px;" onclick="printInvoice()">Print Invoice</button>
+              <button type="button" class="secondary" style="padding:5px 10px; font-size:13px;" onclick="closeInvoiceModal()">Close</button>
+            </div>
+          </div>
+          <div id="invoiceBody" class="invoice-box" style="margin-top:12px;"></div>
+        </div>
       </div>
-    </div>
 
-    <!-- PRINT SHEET FOR SERVICE TRACKING -->
-    <div id="trackingPrintSheet" aria-hidden="true"></div>
-  </main>
+      <!-- PRINT SHEET FOR SERVICE TRACKING -->
+      <div id="trackingPrintSheet" aria-hidden="true"></div>
+    </main>
+  </div>
 
-  <footer>Data is saved in this browser on this device.</footer>
-  <script src="app.js"></script>
+  <footer class="no-print">Data is synced with Cloud Firestore.</footer>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
