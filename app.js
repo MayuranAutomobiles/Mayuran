@@ -2134,7 +2134,7 @@ function renderAll() {
               <div class="action-row-single">
                 <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="openCustomerServiceHistory('${c.id}')">History</button>
                 <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="editCustomer('${c.id}')">Edit</button>
-                <button type="button" class="btn-delete-red" onclick="deleteCustomer('${c.id}')">Delete</button>
+                <button type="button" class="btn-delete-red" style="padding:5px 9px; font-size:12px;" onclick="deleteCustomer('${c.id}')">Delete</button>
               </div>
             </td>
           </tr>
