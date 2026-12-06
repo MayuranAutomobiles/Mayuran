@@ -646,6 +646,13 @@ function esc(str) {
   }[c]));
 }
 
+function syncIntervalField() {
+  const type = document.getElementById("svcType")?.value;
+  const lbl = document.getElementById("svcIntervalDropdown")?.closest("label");
+  if (lbl) lbl.style.display = REGULAR_SERVICE_TYPES.includes(type) ? "" : "none";
+}
+document.getElementById("svcType")?.addEventListener("change", syncIntervalField);
+
 function showPage(pageId) {
   const currentFile = document.body?.dataset?.pageFile || "";
   if (currentFile === "index.html" && (pageId === "history" || pageId === "add-service" || pageId === "add-spare-sale")) {
@@ -688,6 +695,9 @@ document.getElementById("goAdd")?.addEventListener("click", () => {
   showPage("add");
 });
 
+const REGULAR_SERVICE_TYPES = ["First Service", "Paid Service"];
+function isRegularService(s) { return REGULAR_SERVICE_TYPES.includes(s?.type); }
+
 // --- SERVICE TRACKING & HISTORY RULES ---
 function getVehicleServiceHistory(customerId, vehicle) {
   return state.services
@@ -697,7 +707,8 @@ function getVehicleServiceHistory(customerId, vehicle) {
 
 function getVehicleDueInfo(customerId, vehicle) {
   const history = getVehicleServiceHistory(customerId, vehicle);
-  const latestSvc = history[0] || null;
+  const regularHistory = history.filter(isRegularService);
+  const latestSvc = regularHistory[0] || null;
 
   let nextDate;
   let basis;
@@ -719,7 +730,7 @@ function getVehicleDueInfo(customerId, vehicle) {
   const daysDiff = Math.ceil((new Date(nextIso + "T00:00:00") - new Date(nowIso + "T00:00:00")) / 86400000);
   const upcoming30 = !overdue && !dueToday && !isNaN(daysDiff) && daysDiff >= 0 && daysDiff <= 30;
 
-  return { nextDate, basis, overdue, dueToday, upcoming30, latestSvc, history };
+  return { nextDate, basis, overdue, dueToday, upcoming30, latestSvc, history, regularHistory };
 }
 
 function getMasterUsageSummary(group, label) {
@@ -1655,16 +1666,16 @@ function populateServiceVehicleDropdown(cusId, preferredVehicleId = "", preferre
 
   const dueInfo = getVehicleDueInfo(c.id, chosenVehicle);
   const lastSvcText = dueInfo.latestSvc
-    ? `Last service: ${formatDateDDMMYYYY(dueInfo.latestSvc.date)} (${dueInfo.latestSvc.type})`
-    : "Last service: None yet";
+    ? `Last regular service: ${formatDateDDMMYYYY(dueInfo.latestSvc.date)} (${dueInfo.latestSvc.type})`
+    : "Last regular service: None yet";
   if (metaEl) {
     metaEl.textContent = `Bought: ${formatDateDDMMYYYY(chosenVehicle.boughtDate)} · Next due: ${formatDateDDMMYYYY(dueInfo.nextDate)} · ${lastSvcText}`;
   }
 
   if (isNewRecord) {
-    const hasPriorService = dueInfo.history.length > 0;
+    const hasPriorService = dueInfo.regularHistory.length > 0;
     document.getElementById("svcDate").value = todayIso();
-    document.getElementById("svcType").value = hasPriorService ? "General Service" : "First Service";
+    document.getElementById("svcType").value = hasPriorService ? "Paid Service" : "First Service";
     document.getElementById("svcOdo").value = chosenVehicle.odometer || 0;
     document.getElementById("svcLabour").value = "0";
     document.getElementById("svcIntervalDropdown").value = "3";
@@ -1773,8 +1784,9 @@ document.getElementById("serviceForm")?.addEventListener("submit", async e => {
   const svcType = document.getElementById("svcType").value;
   const svcOdo = document.getElementById("svcOdo").value !== "" ? Number(document.getElementById("svcOdo").value) : (v?.odometer || 0);
   const svcLabour = Number(document.getElementById("svcLabour").value || 0);
-  const intervalMonths = Number(document.getElementById("svcIntervalDropdown").value || 3);
-  const svcNextDate = addMonthsDDMMYYYY(rawSvcDate, intervalMonths);
+  const isRegular = REGULAR_SERVICE_TYPES.includes(svcType);
+  const intervalMonths = isRegular ? Number(document.getElementById("svcIntervalDropdown").value || 3) : "";
+  const svcNextDate = isRegular ? addMonthsDDMMYYYY(rawSvcDate, intervalMonths) : "";
   const partsList = getSelectedPartsFromForm();
   const partsTotal = partsList.reduce((sum, p) => sum + Number(p.amount || 0), 0);
   const totalAmount = partsTotal + svcLabour;
@@ -1792,7 +1804,7 @@ document.getElementById("serviceForm")?.addEventListener("submit", async e => {
     partsTotal,
     labour: svcLabour,
     totalAmount,
-    intervalMonths: String(intervalMonths),
+    intervalMonths: isRegular ? String(intervalMonths) : "",
     nextServiceDate: svcNextDate,
     createdAt: editId ? (state.services.find(s => s.id === editId)?.createdAt || Date.now()) : Date.now()
   };
@@ -1808,7 +1820,7 @@ document.getElementById("serviceForm")?.addEventListener("submit", async e => {
 
   if (v) {
     v.odometer = Math.max(Number(v.odometer || 0), Number(svcOdo || 0));
-    if (!editId) v.callStatus = "Booked";
+    if (!editId && isRegular) v.callStatus = "Booked";
   }
 
   if (!(await saveToFirebase())) {
@@ -2048,7 +2060,7 @@ function openInvoiceModal(svcId) {
 
   const vehicleDesc = [v.bikeModel, v.bikeVariant, v.bikeColor ? `(${v.bikeColor})` : ""].filter(Boolean).join(" ") || "-";
 
-  body.innerHTML = `
+  body.innerHTML = `isRegularService(s)
     <div class="invoice-banner">
       <h2>${esc(inv.shopName)}</h2>
       ${inv.subtitle ? `<div class="inv-sub">${esc(inv.subtitle)}</div>` : ""}
@@ -2093,11 +2105,11 @@ function openInvoiceModal(svcId) {
 
     <div class="invoice-total">TOTAL PAYABLE: ₹${Number(s.totalAmount ?? ((s.partsTotal || 0) + (s.labour || 0))).toFixed(2)}</div>
 
+         ${isRegularService(s) ? `
     <div class="invoice-next-box">
       <span><strong>NEXT SERVICE DUE DATE:</strong> ${esc(formatDateDDMMYYYY(s.nextServiceDate))}</span>
       <span><strong>Interval:</strong> ${esc(s.intervalMonths || "3")} Month(s)</span>
-    </div>
-
+    </div>` : ""}
     ${inv.footerNote ? `<div style="margin-top:10px; font-size:12px; color:#475467;">${esc(inv.footerNote)}</div>` : ""}
 
     <div class="invoice-signs">
@@ -2419,7 +2431,7 @@ function renderAll() {
             <td>${partsHtml}</td>
             <td>₹${Number(s.labour || 0).toFixed(2)}</td>
             <td><strong>₹${total.toFixed(2)}</strong></td>
-            <td>${esc(formatDateDDMMYYYY(s.nextServiceDate))}</td>
+                        <td>${isRegularService(s) ? esc(formatDateDDMMYYYY(s.nextServiceDate)) : "-"}</td>
             <td>
               <div class="action-row-single">
                 <button type="button" class="primary" style="padding:4px 8px; font-size:12px;" onclick="openInvoiceModal('${s.id}')">Invoice</button>
