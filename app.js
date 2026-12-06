@@ -219,12 +219,33 @@ async function saveToFirebase() {
 }
 
 // LAYER 3: Auth helpers & UI connection
+const loginSection = document.getElementById("login-section");
+const appSection = document.getElementById("app-section");
+const authStatus = document.getElementById("auth-status");
+const loginForm = document.getElementById("login-form");
+const emailInput = document.getElementById("login-email");
+const passwordInput = document.getElementById("login-password");
+const loginErrorEl = document.getElementById("login-error");
+const logoutControls = document.getElementById("logout-controls");
+const logoutBtn = document.getElementById("logout-btn");
+const confirmLogoutBtn = document.getElementById("confirm-logout-btn");
+const togglePasswordBtn = document.getElementById("toggle-password-btn");
+const eyeIconOpen = document.getElementById("eye-icon-open");
+const eyeIconClosed = document.getElementById("eye-icon-closed");
+
+function setLoginError(msg) {
+  if (!loginErrorEl) return;
+  loginErrorEl.textContent = msg || "";
+  loginErrorEl.style.display = msg ? "block" : "none";
+}
+
 async function loginUser(email, password) {
+  setLoginError("");
   try {
     const result = await signInWithEmailAndPassword(auth, email, password);
     return result.user;
   } catch (error) {
-    alert("Login failed: " + error.message);
+    setLoginError("Login failed: " + error.message);
   }
 }
 
@@ -236,26 +257,22 @@ async function logoutUser() {
   }
 }
 
-const loginSection = document.getElementById("login-section");
-const appSection = document.getElementById("app-section");
-const authStatus = document.getElementById("auth-status");
-const loginForm = document.getElementById("login-form");
-const emailInput = document.getElementById("login-email");
-const passwordInput = document.getElementById("login-password");
-const logoutBtn = document.getElementById("logout-btn");
-
 onAuthStateChanged(auth, async (user) => {
   if (user) {
+    setLoginError("");
     if (authStatus) authStatus.textContent = "Signed in as: " + user.email + " · Loading Firebase data...";
     if (loginSection) loginSection.style.display = "none";
     if (appSection) appSection.style.display = "block";
-    if (logoutBtn) logoutBtn.style.display = "inline-block";
+    if (logoutControls) logoutControls.style.display = "inline-flex";
+    if (logoutBtn) logoutBtn.style.display = "inline-flex";
+    if (confirmLogoutBtn) confirmLogoutBtn.style.display = "none";
 
     try {
       await loadFromFirebase();
       if (authStatus) authStatus.textContent = "Signed in as: " + user.email;
-      resetCustomerForm();
-      document.getElementById("svcDate").value = todayIso();
+      if (document.getElementById("customerForm")) resetCustomerForm();
+      const svcDateEl = document.getElementById("svcDate");
+      if (svcDateEl) svcDateEl.value = todayIso();
       renderAll();
     } catch (error) {
       console.error("Error loading data from Firebase:", error);
@@ -269,7 +286,8 @@ onAuthStateChanged(auth, async (user) => {
     if (authStatus) authStatus.textContent = "Please log in.";
     if (loginSection) loginSection.style.display = "block";
     if (appSection) appSection.style.display = "none";
-    if (logoutBtn) logoutBtn.style.display = "none";
+    if (logoutControls) logoutControls.style.display = "none";
+    if (confirmLogoutBtn) confirmLogoutBtn.style.display = "none";
   }
 });
 
@@ -280,8 +298,27 @@ if (loginForm && emailInput && passwordInput) {
   });
 }
 
+if (togglePasswordBtn && passwordInput) {
+  togglePasswordBtn.addEventListener("click", () => {
+    const isPassword = passwordInput.type === "password";
+    passwordInput.type = isPassword ? "text" : "password";
+    if (eyeIconOpen) eyeIconOpen.style.display = isPassword ? "none" : "inline";
+    if (eyeIconClosed) eyeIconClosed.style.display = isPassword ? "inline" : "none";
+  });
+}
+
 if (logoutBtn) {
-  logoutBtn.addEventListener("click", async () => {
+  logoutBtn.addEventListener("click", () => {
+    if (confirmLogoutBtn) {
+      confirmLogoutBtn.style.display = confirmLogoutBtn.style.display === "none" ? "inline-flex" : "none";
+    } else {
+      logoutUser();
+    }
+  });
+}
+
+if (confirmLogoutBtn) {
+  confirmLogoutBtn.addEventListener("click", async () => {
     await logoutUser();
   });
 }
@@ -420,6 +457,29 @@ function esc(str) {
 }
 
 function showPage(pageId) {
+  const currentFile = document.body?.dataset?.pageFile || "";
+  if (currentFile === "index.html" && (pageId === "history" || pageId === "add-service")) {
+    window.location.href = "operations.html";
+    return;
+  }
+  if (currentFile === "index.html" && (pageId === "masters" || pageId === "import")) {
+    window.location.href = "admin.html";
+    return;
+  }
+  if ((currentFile === "operations.html" || currentFile === "admin.html") &&
+      ["dashboard", "customers", "add", "services"].includes(pageId)) {
+    window.location.href = "index.html";
+    return;
+  }
+  if (currentFile === "operations.html" && (pageId === "masters" || pageId === "import")) {
+    window.location.href = "admin.html";
+    return;
+  }
+  if (currentFile === "admin.html" && (pageId === "history" || pageId === "add-service")) {
+    window.location.href = "operations.html";
+    return;
+  }
+
   try {
     document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === pageId));
     const navTabId = pageId === "add" ? "customers" : (pageId === "add-service" ? "history" : pageId);
@@ -436,7 +496,7 @@ document.querySelectorAll("nav.tabs .tab").forEach(btn => {
   btn.addEventListener("click", () => showPage(btn.dataset.page));
 });
 
-document.getElementById("goAdd").addEventListener("click", () => {
+document.getElementById("goAdd")?.addEventListener("click", () => {
   resetCustomerForm();
   showPage("add");
 });
@@ -517,16 +577,21 @@ function getMasterUsageSummary(group, label) {
 function syncBranchDropdowns() {
   const branchSel = document.getElementById("branch");
   const filterSel = document.getElementById("branchFilter");
-  const curBranch = branchSel.value;
-  const curFilter = filterSel.value;
+  if (!branchSel && !filterSel) return;
 
-  branchSel.innerHTML = '<option value="">Select branch...</option>' +
-    state.masters.branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
-  if (state.masters.branches.includes(curBranch)) branchSel.value = curBranch;
+  if (branchSel) {
+    const curBranch = branchSel.value;
+    branchSel.innerHTML = '<option value="">Select branch...</option>' +
+      state.masters.branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
+    if (state.masters.branches.includes(curBranch)) branchSel.value = curBranch;
+  }
 
-  filterSel.innerHTML = '<option value="">All branches</option>' +
-    state.masters.branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
-  if (state.masters.branches.includes(curFilter)) filterSel.value = curFilter;
+  if (filterSel) {
+    const curFilter = filterSel.value;
+    filterSel.innerHTML = '<option value="">All branches</option>' +
+      state.masters.branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
+    if (state.masters.branches.includes(curFilter)) filterSel.value = curFilter;
+  }
 }
 
 function renderBranchContactInputs() {
@@ -550,6 +615,12 @@ function renderBranchContactInputs() {
 
 function renderMastersTab() {
   const bList = document.getElementById("masterBranchList");
+  const mList = document.getElementById("masterModelList");
+  const vList = document.getElementById("masterVariantList");
+  const cList = document.getElementById("masterColorList");
+  const pList = document.getElementById("masterPartList");
+  if (!bList || !mList || !vList || !cList || !pList) return;
+
   bList.innerHTML = state.masters.branches.map((b, i) => `
     <li>
       <span>${esc(b)}</span>
@@ -557,7 +628,6 @@ function renderMastersTab() {
     </li>
   `).join("");
 
-  const mList = document.getElementById("masterModelList");
   mList.innerHTML = state.masters.models.map((m, i) => `
     <li>
       <span>${esc(m)}</span>
@@ -565,7 +635,6 @@ function renderMastersTab() {
     </li>
   `).join("");
 
-  const vList = document.getElementById("masterVariantList");
   vList.innerHTML = state.masters.variants.map((v, i) => `
     <li>
       <span>${esc(v)}</span>
@@ -573,7 +642,6 @@ function renderMastersTab() {
     </li>
   `).join("");
 
-  const cList = document.getElementById("masterColorList");
   cList.innerHTML = state.masters.colors.map((c, i) => `
     <li>
       <span>${esc(c)}</span>
@@ -581,7 +649,6 @@ function renderMastersTab() {
     </li>
   `).join("");
 
-  const pList = document.getElementById("masterPartList");
   pList.innerHTML = state.masters.parts.map((p, i) => {
     if (editingMasterPartIndex === i) {
       return `
@@ -609,7 +676,9 @@ function renderMastersTab() {
   }).join("");
 
   const inv = normalizeInvoiceSettings(state.masters.invoiceSettings);
-  document.getElementById("invShopName").value = inv.shopName;
+  const invShopName = document.getElementById("invShopName");
+  if (!invShopName) return;
+  invShopName.value = inv.shopName;
   document.getElementById("invSubtitle").value = inv.subtitle;
   document.getElementById("invContact").value = inv.contact;
   document.getElementById("invAddress").value = inv.address;
@@ -620,7 +689,7 @@ function renderMastersTab() {
   renderBranchContactInputs();
 }
 
-document.getElementById("saveInvoiceSettingsBtn").addEventListener("click", async () => {
+document.getElementById("saveInvoiceSettingsBtn")?.addEventListener("click", async () => {
   const branchContacts = {};
   document.querySelectorAll("#branchContactList .branch-contact-input").forEach(inp => {
     const bName = inp.dataset.branchName;
@@ -640,8 +709,10 @@ document.getElementById("saveInvoiceSettingsBtn").addEventListener("click", asyn
   });
   if (!(await saveToFirebase())) return;
   const msg = document.getElementById("invSettingsSavedMsg");
-  msg.style.display = "inline";
-  setTimeout(() => { msg.style.display = "none"; }, 2200);
+  if (msg) {
+    msg.style.display = "inline";
+    setTimeout(() => { msg.style.display = "none"; }, 2200);
+  }
 });
 
 function startEditPart(index) {
@@ -651,7 +722,8 @@ function startEditPart(index) {
 
 function cancelEditPart() {
   editingMasterPartIndex = null;
-  document.getElementById("warn-masterPart").style.display = "none";
+  const warn = document.getElementById("warn-masterPart");
+  if (warn) warn.style.display = "none";
   renderMastersTab();
 }
 
@@ -665,12 +737,14 @@ async function saveEditPart(index) {
 
   const dup = state.masters.parts.some((p, idx) => idx !== index && p.name.toLowerCase() === newName.toLowerCase());
   if (dup) {
-    warn.textContent = "Warning: Another part with this name already exists!";
-    warn.style.display = "block";
+    if (warn) {
+      warn.textContent = "Warning: Another part with this name already exists!";
+      warn.style.display = "block";
+    }
     return;
   }
 
-  warn.style.display = "none";
+  if (warn) warn.style.display = "none";
   state.masters.parts[index] = { name: newName, price: isNaN(newPrice) ? 0 : newPrice };
   editingMasterPartIndex = null;
   await saveToFirebase();
@@ -713,14 +787,15 @@ async function removeMasterItem(group, index) {
 async function addMasterStringItem(group, inputId, warnId) {
   const input = document.getElementById(inputId);
   const warn = document.getElementById(warnId);
+  if (!input) return;
   const formatted = toSentenceCase(input.value);
   if (!formatted) return;
   const existing = state.masters[group].find(x => String(x).trim().toLowerCase() === formatted.toLowerCase());
   if (existing) {
-    warn.style.display = "block";
+    if (warn) warn.style.display = "block";
     return;
   }
-  warn.style.display = "none";
+  if (warn) warn.style.display = "none";
   addUniqueMasterString(group, formatted);
   input.value = "";
   await saveToFirebase();
@@ -739,34 +814,49 @@ function bindEnterKey(inputId, actionFn) {
   });
 }
 
-document.getElementById("addMasterBranchBtn").addEventListener("click", () => addMasterStringItem("branches", "masterBranchInput", "warn-masterBranch"));
-document.getElementById("masterBranchInput").addEventListener("input", () => { document.getElementById("warn-masterBranch").style.display = "none"; });
+document.getElementById("addMasterBranchBtn")?.addEventListener("click", () => addMasterStringItem("branches", "masterBranchInput", "warn-masterBranch"));
+document.getElementById("masterBranchInput")?.addEventListener("input", () => {
+  const w = document.getElementById("warn-masterBranch");
+  if (w) w.style.display = "none";
+});
 bindEnterKey("masterBranchInput", () => addMasterStringItem("branches", "masterBranchInput", "warn-masterBranch"));
 
-document.getElementById("addMasterModelBtn").addEventListener("click", () => addMasterStringItem("models", "masterModelInput", "warn-masterModel"));
-document.getElementById("masterModelInput").addEventListener("input", () => { document.getElementById("warn-masterModel").style.display = "none"; });
+document.getElementById("addMasterModelBtn")?.addEventListener("click", () => addMasterStringItem("models", "masterModelInput", "warn-masterModel"));
+document.getElementById("masterModelInput")?.addEventListener("input", () => {
+  const w = document.getElementById("warn-masterModel");
+  if (w) w.style.display = "none";
+});
 bindEnterKey("masterModelInput", () => addMasterStringItem("models", "masterModelInput", "warn-masterModel"));
 
-document.getElementById("addMasterVariantBtn").addEventListener("click", () => addMasterStringItem("variants", "masterVariantInput", "warn-masterVariant"));
-document.getElementById("masterVariantInput").addEventListener("input", () => { document.getElementById("warn-masterVariant").style.display = "none"; });
+document.getElementById("addMasterVariantBtn")?.addEventListener("click", () => addMasterStringItem("variants", "masterVariantInput", "warn-masterVariant"));
+document.getElementById("masterVariantInput")?.addEventListener("input", () => {
+  const w = document.getElementById("warn-masterVariant");
+  if (w) w.style.display = "none";
+});
 bindEnterKey("masterVariantInput", () => addMasterStringItem("variants", "masterVariantInput", "warn-masterVariant"));
 
-document.getElementById("addMasterColorBtn").addEventListener("click", () => addMasterStringItem("colors", "masterColorInput", "warn-masterColor"));
-document.getElementById("masterColorInput").addEventListener("input", () => { document.getElementById("warn-masterColor").style.display = "none"; });
+document.getElementById("addMasterColorBtn")?.addEventListener("click", () => addMasterStringItem("colors", "masterColorInput", "warn-masterColor"));
+document.getElementById("masterColorInput")?.addEventListener("input", () => {
+  const w = document.getElementById("warn-masterColor");
+  if (w) w.style.display = "none";
+});
 bindEnterKey("masterColorInput", () => addMasterStringItem("colors", "masterColorInput", "warn-masterColor"));
 
 async function handleAddMasterPart() {
   const nameInput = document.getElementById("masterPartNameInput");
   const priceInput = document.getElementById("masterPartPriceInput");
   const warn = document.getElementById("warn-masterPart");
+  if (!nameInput || !priceInput) return;
   const name = toSentenceCase(nameInput.value);
   if (!name) return;
   if (state.masters.parts.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-    warn.textContent = "Warning: Part already exists!";
-    warn.style.display = "block";
+    if (warn) {
+      warn.textContent = "Warning: Part already exists!";
+      warn.style.display = "block";
+    }
     return;
   }
-  warn.style.display = "none";
+  if (warn) warn.style.display = "none";
   state.masters.parts.push({ name, price: Number(priceInput.value || 0) });
   nameInput.value = "";
   priceInput.value = "";
@@ -774,16 +864,19 @@ async function handleAddMasterPart() {
   renderMastersTab();
 }
 
-document.getElementById("addMasterPartBtn").addEventListener("click", handleAddMasterPart);
-document.getElementById("masterPartNameInput").addEventListener("input", () => { document.getElementById("warn-masterPart").style.display = "none"; });
+document.getElementById("addMasterPartBtn")?.addEventListener("click", handleAddMasterPart);
+document.getElementById("masterPartNameInput")?.addEventListener("input", () => {
+  const w = document.getElementById("warn-masterPart");
+  if (w) w.style.display = "none";
+});
 bindEnterKey("masterPartNameInput", handleAddMasterPart);
 bindEnterKey("masterPartPriceInput", handleAddMasterPart);
 
-document.getElementById("quickAddBranchBtn").addEventListener("click", () => {
+document.getElementById("quickAddBranchBtn")?.addEventListener("click", () => {
   document.getElementById("quickBranchBox").style.display = "block";
   document.getElementById("quickBranchInput").focus();
 });
-document.getElementById("cancelQuickBranchBtn").addEventListener("click", () => {
+document.getElementById("cancelQuickBranchBtn")?.addEventListener("click", () => {
   document.getElementById("quickBranchBox").style.display = "none";
   document.getElementById("quickBranchInput").value = "";
   document.getElementById("warn-quickBranch").style.display = "none";
@@ -791,15 +884,16 @@ document.getElementById("cancelQuickBranchBtn").addEventListener("click", () => 
 async function saveQuickBranch() {
   const input = document.getElementById("quickBranchInput");
   const warn = document.getElementById("warn-quickBranch");
+  if (!input) return;
   const formatted = toSentenceCase(input.value);
   if (!formatted) return;
   const existing = state.masters.branches.find(b => String(b).trim().toLowerCase() === formatted.toLowerCase());
   if (existing) {
-    warn.style.display = "block";
+    if (warn) warn.style.display = "block";
     document.getElementById("branch").value = existing;
     return;
   }
-  warn.style.display = "none";
+  if (warn) warn.style.display = "none";
   const savedBranch = addUniqueMasterString("branches", formatted);
   await saveToFirebase();
   syncBranchDropdowns();
@@ -808,7 +902,7 @@ async function saveQuickBranch() {
   input.value = "";
   document.getElementById("quickBranchBox").style.display = "none";
 }
-document.getElementById("saveQuickBranchBtn").addEventListener("click", saveQuickBranch);
+document.getElementById("saveQuickBranchBtn")?.addEventListener("click", saveQuickBranch);
 bindEnterKey("quickBranchInput", saveQuickBranch);
 
 function buildOptionsHtml(list, currentVal, placeholder) {
@@ -860,8 +954,10 @@ function createVehicleBlock(data = {}) {
 }
 
 function resetCustomerForm() {
+  const form = document.getElementById("customerForm");
+  if (!form) return;
   syncBranchDropdowns();
-  document.getElementById("customerForm").reset();
+  form.reset();
   document.getElementById("editingId").value = "";
   document.getElementById("formTitle").textContent = "Add customer";
   document.getElementById("formMessage").textContent = "";
@@ -873,11 +969,11 @@ function resetCustomerForm() {
   list.appendChild(createVehicleBlock());
 }
 
-document.getElementById("addVehicle").addEventListener("click", () => {
+document.getElementById("addVehicle")?.addEventListener("click", () => {
   document.getElementById("vehicleList").appendChild(createVehicleBlock());
 });
 
-document.getElementById("cancelEdit").addEventListener("click", resetCustomerForm);
+document.getElementById("cancelEdit")?.addEventListener("click", resetCustomerForm);
 
 function validateMobileInput(inputId, warnId, required) {
   const val = document.getElementById(inputId).value.trim();
@@ -891,7 +987,7 @@ function validateMobileInput(inputId, warnId, required) {
   return ok;
 }
 
-document.getElementById("customerForm").addEventListener("submit", async e => {
+document.getElementById("customerForm")?.addEventListener("submit", async e => {
   e.preventDefault();
   const m1Ok = validateMobileInput("mobile1", "warn-mobile1", true);
   const m2Ok = validateMobileInput("mobile2", "warn-mobile2", false);
@@ -984,16 +1080,20 @@ async function deleteCustomer(cusId) {
 function openCustomerServiceHistory(cusId, vehicleId = "") {
   selectedHistoryCustomerId = cusId || "";
   selectedHistoryVehicleId = vehicleId || "";
-  document.getElementById("historyCustomerSelect").value = selectedHistoryCustomerId;
-  document.getElementById("historySearch").value = "";
-  document.getElementById("historyTypeFilter").value = "all";
+  const cusSel = document.getElementById("historyCustomerSelect");
+  if (cusSel) cusSel.value = selectedHistoryCustomerId;
+  const hSearch = document.getElementById("historySearch");
+  if (hSearch) hSearch.value = "";
+  const hType = document.getElementById("historyTypeFilter");
+  if (hType) hType.value = "all";
   showPage("history");
 }
 
 function clearHistoryCustomerFilter() {
   selectedHistoryCustomerId = "";
   selectedHistoryVehicleId = "";
-  document.getElementById("historyCustomerSelect").value = "";
+  const cusSel = document.getElementById("historyCustomerSelect");
+  if (cusSel) cusSel.value = "";
   renderAll();
 }
 
@@ -1005,11 +1105,12 @@ function applyPartsSearchFilter() {
   });
 }
 
-document.getElementById("partSearchInput").addEventListener("input", applyPartsSearchFilter);
+document.getElementById("partSearchInput")?.addEventListener("input", applyPartsSearchFilter);
 
 function renderPartsChecklist(selectedParts = []) {
-  const selMap = new Map(selectedParts.map(p => [p.name.toLowerCase(), Number(p.amount ?? 0)]));
   const container = document.getElementById("partsChecklist");
+  if (!container) return;
+  const selMap = new Map(selectedParts.map(p => [p.name.toLowerCase(), Number(p.amount ?? 0)]));
   container.innerHTML = state.masters.parts.map(part => {
     const isChecked = selMap.has(part.name.toLowerCase());
     const amt = isChecked ? selMap.get(part.name.toLowerCase()) : Number(part.price || 0);
@@ -1049,6 +1150,9 @@ function renderPartsChecklist(selectedParts = []) {
 }
 
 function recalcServiceTotals() {
+  const partsTotalEl = document.getElementById("svcPartsTotal");
+  const grandTotalEl = document.getElementById("svcGrandTotal");
+  if (!partsTotalEl || !grandTotalEl) return;
   let partsSum = 0;
   document.querySelectorAll("#partsChecklist .part-row").forEach(row => {
     const chk = row.querySelector(".part-check");
@@ -1057,24 +1161,24 @@ function recalcServiceTotals() {
       partsSum += Number(amt.value || 0);
     }
   });
-  const labour = Number(document.getElementById("svcLabour").value || 0);
-  document.getElementById("svcPartsTotal").value = partsSum.toFixed(2);
-  document.getElementById("svcGrandTotal").value = (partsSum + labour).toFixed(2);
+  const labour = Number(document.getElementById("svcLabour")?.value || 0);
+  partsTotalEl.value = partsSum.toFixed(2);
+  grandTotalEl.value = (partsSum + labour).toFixed(2);
 }
 
-document.getElementById("svcLabour").addEventListener("input", recalcServiceTotals);
+document.getElementById("svcLabour")?.addEventListener("input", recalcServiceTotals);
 
-document.getElementById("toggleAddPartBox").addEventListener("click", () => {
+document.getElementById("toggleAddPartBox")?.addEventListener("click", () => {
   document.getElementById("addPartBox").style.display = "block";
   document.getElementById("newPartName").focus();
 });
-document.getElementById("cancelNewPartBtn").addEventListener("click", () => {
+document.getElementById("cancelNewPartBtn")?.addEventListener("click", () => {
   document.getElementById("addPartBox").style.display = "none";
   document.getElementById("newPartName").value = "";
   document.getElementById("newPartPrice").value = "0";
   document.getElementById("warn-duplicatePart").style.display = "none";
 });
-document.getElementById("newPartName").addEventListener("input", () => {
+document.getElementById("newPartName")?.addEventListener("input", () => {
   document.getElementById("warn-duplicatePart").style.display = "none";
 });
 async function saveNewInlinePart() {
@@ -1095,7 +1199,7 @@ async function saveNewInlinePart() {
   document.getElementById("newPartPrice").value = "0";
   document.getElementById("addPartBox").style.display = "none";
 }
-document.getElementById("saveNewPartBtn").addEventListener("click", saveNewInlinePart);
+document.getElementById("saveNewPartBtn")?.addEventListener("click", saveNewInlinePart);
 bindEnterKey("newPartName", saveNewInlinePart);
 bindEnterKey("newPartPrice", saveNewInlinePart);
 
@@ -1113,6 +1217,7 @@ function getSelectedPartsFromForm() {
 
 function populateServiceCustomerDropdown(selectedCusId = "", lockSelection = false) {
   const cusSel = document.getElementById("svcCustomerSelect");
+  if (!cusSel) return;
   cusSel.innerHTML = '<option value="">-- Select customer --</option>' +
     state.customers.map(c => `<option value="${esc(c.id)}" ${c.id === selectedCusId ? "selected" : ""}>${esc(c.name)} (${esc(c.mobile1)})</option>`).join("");
   cusSel.disabled = Boolean(lockSelection);
@@ -1122,6 +1227,7 @@ function populateServiceVehicleDropdown(cusId, preferredVehicleId = "", preferre
   const vehSel = document.getElementById("svcVehicleSelect");
   const titleEl = document.getElementById("svcVehicleTitle");
   const metaEl = document.getElementById("svcVehicleMeta");
+  if (!vehSel || !titleEl) return;
   const c = state.customers.find(x => x.id === cusId);
   const vehicles = c?.vehicles || [];
 
@@ -1181,14 +1287,14 @@ function populateServiceVehicleDropdown(cusId, preferredVehicleId = "", preferre
   }
 }
 
-document.getElementById("svcCustomerSelect").addEventListener("change", e => {
-  const isNewRecord = !document.getElementById("svcEditId").value;
+document.getElementById("svcCustomerSelect")?.addEventListener("change", e => {
+  const isNewRecord = !document.getElementById("svcEditId")?.value;
   populateServiceVehicleDropdown(e.target.value, "", 0, isNewRecord);
 });
 
-document.getElementById("svcVehicleSelect").addEventListener("change", e => {
-  const cusId = document.getElementById("svcCustomerSelect").value;
-  const isNewRecord = !document.getElementById("svcEditId").value;
+document.getElementById("svcVehicleSelect")?.addEventListener("change", e => {
+  const cusId = document.getElementById("svcCustomerSelect")?.value;
+  const isNewRecord = !document.getElementById("svcEditId")?.value;
   populateServiceVehicleDropdown(cusId, e.target.value, 0, isNewRecord);
 });
 
@@ -1199,7 +1305,9 @@ function openNewServiceForm(cusId = "", vIndex = 0, editSvcId = "") {
     return;
   }
 
-  document.getElementById("serviceForm").reset();
+  const form = document.getElementById("serviceForm");
+  if (!form) return;
+  form.reset();
   document.getElementById("partSearchInput").value = "";
   document.getElementById("addPartBox").style.display = "none";
   document.getElementById("warn-duplicatePart").style.display = "none";
@@ -1214,7 +1322,7 @@ function openNewServiceForm(cusId = "", vIndex = 0, editSvcId = "") {
     document.getElementById("svcVehicleSelect").disabled = true;
     document.getElementById("svcReg").value = svc.regNo || "";
     document.getElementById("svcDate").value = toIsoDate(svc.date) || todayIso();
-    document.getElementById("svcType").value = svc.type === "General Service" ? "General Service" : "First Service";
+    document.getElementById("svcType").value = ["First Service", "General Service", "Paid Service"].includes(svc.type) ? svc.type : "First Service";
     document.getElementById("svcOdo").value = svc.odometer ?? "";
     document.getElementById("svcLabour").value = svc.labour ?? 0;
     const intervalVal = svc.intervalMonths != null && svc.intervalMonths !== "" ? String(svc.intervalMonths) : "3";
@@ -1248,9 +1356,9 @@ function openNewServiceForm(cusId = "", vIndex = 0, editSvcId = "") {
   showPage("add-service");
 }
 
-document.getElementById("openNewServiceFromHistory").addEventListener("click", () => openNewServiceForm(""));
+document.getElementById("openNewServiceFromHistory")?.addEventListener("click", () => openNewServiceForm(""));
 
-document.getElementById("serviceForm").addEventListener("submit", async e => {
+document.getElementById("serviceForm")?.addEventListener("submit", async e => {
   e.preventDefault();
   const editId = document.getElementById("svcEditId").value;
   const cusId = document.getElementById("svcCustomerSelect").value;
@@ -1326,6 +1434,9 @@ function getBranchContactNumber(branchName, invSettings) {
 }
 
 function openInvoiceModal(svcId) {
+  const modal = document.getElementById("invoiceModal");
+  const body = document.getElementById("invoiceBody");
+  if (!modal || !body) return;
   const s = state.services.find(x => x.id === svcId);
   if (!s) return;
   const c = state.customers.find(x => x.id === s.customerId) || {};
@@ -1339,7 +1450,7 @@ function openInvoiceModal(svcId) {
 
   const vehicleDesc = [v.bikeModel, v.bikeVariant, v.bikeColor ? `(${v.bikeColor})` : ""].filter(Boolean).join(" ") || "-";
 
-  document.getElementById("invoiceBody").innerHTML = `
+  body.innerHTML = `
     <div class="invoice-banner">
       <h2>${esc(inv.shopName)}</h2>
       ${inv.subtitle ? `<div class="inv-sub">${esc(inv.subtitle)}</div>` : ""}
@@ -1397,11 +1508,12 @@ function openInvoiceModal(svcId) {
     </div>
   `;
 
-  document.getElementById("invoiceModal").style.display = "flex";
+  modal.style.display = "flex";
 }
 
 function closeInvoiceModal() {
-  document.getElementById("invoiceModal").style.display = "none";
+  const modal = document.getElementById("invoiceModal");
+  if (modal) modal.style.display = "none";
 }
 
 function printInvoice() {
@@ -1423,8 +1535,8 @@ async function updateVehicleFollowup(cusId, vIndex, field, value) {
 }
 
 function getFilteredServiceTrackingList() {
-  const dateFilter = document.getElementById("serviceFilter").value;
-  const callFilter = document.getElementById("callStatusFilter").value;
+  const dateFilter = document.getElementById("serviceFilter")?.value || "all";
+  const callFilter = document.getElementById("callStatusFilter")?.value || "all";
 
   const allVehicles = [];
   state.customers.forEach(c => {
@@ -1442,12 +1554,12 @@ function getFilteredServiceTrackingList() {
   });
 }
 
-document.getElementById("printTrackingBtn").addEventListener("click", () => {
+document.getElementById("printTrackingBtn")?.addEventListener("click", () => {
   const filtered = getFilteredServiceTrackingList();
   const dateSelect = document.getElementById("serviceFilter");
   const callSelect = document.getElementById("callStatusFilter");
-  const dateLabel = dateSelect.options[dateSelect.selectedIndex]?.text || "All Dates";
-  const callLabel = callSelect.options[callSelect.selectedIndex]?.text || "All Call Statuses";
+  const dateLabel = dateSelect?.options[dateSelect.selectedIndex]?.text || "All Dates";
+  const callLabel = callSelect?.options[callSelect.selectedIndex]?.text || "All Call Statuses";
   const inv = normalizeInvoiceSettings(state.masters.invoiceSettings);
 
   const rowsHtml = filtered.length
@@ -1472,36 +1584,39 @@ document.getElementById("printTrackingBtn").addEventListener("click", () => {
       }).join("")
     : `<tr><td colspan="6" style="text-align:center; color:#667085;">No matching records for selected filters.</td></tr>`;
 
-  document.getElementById("trackingPrintSheet").innerHTML = `
-    <div style="border-bottom: 2px solid #101828; padding-bottom: 8px; margin-bottom: 10px;">
-      <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:8px;">
-        <div>
-          <h2 style="margin:0; font-size:18px;">${esc(inv.shopName)} — Service Tracking &amp; Follow-up</h2>
-          <div style="font-size:12px; color:#344054; margin-top:3px;">
-            <strong>Date Filter:</strong> ${esc(dateLabel)} &nbsp;|&nbsp;
-            <strong>Call Status Filter:</strong> ${esc(callLabel)} &nbsp;|&nbsp;
-            <strong>Total Records:</strong> ${filtered.length}
+  const sheet = document.getElementById("trackingPrintSheet");
+  if (sheet) {
+    sheet.innerHTML = `
+      <div style="border-bottom: 2px solid #101828; padding-bottom: 8px; margin-bottom: 10px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:8px;">
+          <div>
+            <h2 style="margin:0; font-size:18px;">${esc(inv.shopName)} — Service Tracking &amp; Follow-up</h2>
+            <div style="font-size:12px; color:#344054; margin-top:3px;">
+              <strong>Date Filter:</strong> ${esc(dateLabel)} &nbsp;|&nbsp;
+              <strong>Call Status Filter:</strong> ${esc(callLabel)} &nbsp;|&nbsp;
+              <strong>Total Records:</strong> ${filtered.length}
+            </div>
+          </div>
+          <div style="font-size:12px; color:#475467;">
+            <strong>Printed On:</strong> ${esc(todayDDMMYYYY())}
           </div>
         </div>
-        <div style="font-size:12px; color:#475467;">
-          <strong>Printed On:</strong> ${esc(todayDDMMYYYY())}
-        </div>
       </div>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Customer</th>
-          <th>Mobile</th>
-          <th>Bike</th>
-          <th>Service Due</th>
-          <th>Call Status</th>
-          <th>Comments</th>
-        </tr>
-      </thead>
-      <tbody>${rowsHtml}</tbody>
-    </table>
-  `;
+      <table>
+        <thead>
+          <tr>
+            <th>Customer</th>
+            <th>Mobile</th>
+            <th>Bike</th>
+            <th>Service Due</th>
+            <th>Call Status</th>
+            <th>Comments</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    `;
+  }
 
   document.body.classList.remove("printing-invoice");
   document.body.classList.add("printing-tracking");
@@ -1510,6 +1625,7 @@ document.getElementById("printTrackingBtn").addEventListener("click", () => {
 
 function syncHistoryCustomerDropdown() {
   const sel = document.getElementById("historyCustomerSelect");
+  if (!sel) return;
   sel.innerHTML = '<option value="">All customers (select one user)</option>' +
     state.customers.map(c => `<option value="${esc(c.id)}" ${c.id === selectedHistoryCustomerId ? "selected" : ""}>${esc(c.name)} (${esc(c.mobile1)})</option>`).join("");
 }
@@ -1533,171 +1649,185 @@ function renderAll() {
       else if (info.upcoming30) upcoming++;
     });
 
-    document.getElementById("totalCustomers").textContent = state.customers.length;
-    document.getElementById("totalVehicles").textContent = allVehicles.length;
-    document.getElementById("totalBranches").textContent = state.masters.branches.length;
-    document.getElementById("dashDueCount").textContent = overdue + dueToday + upcoming;
-    document.getElementById("svcOverdue").textContent = overdue;
-    document.getElementById("svcToday").textContent = dueToday;
-    document.getElementById("svcUpcoming").textContent = upcoming;
+    const totalCustomersEl = document.getElementById("totalCustomers");
+    if (totalCustomersEl) {
+      totalCustomersEl.textContent = state.customers.length;
+      document.getElementById("totalVehicles").textContent = allVehicles.length;
+      document.getElementById("totalBranches").textContent = state.masters.branches.length;
+      document.getElementById("dashDueCount").textContent = overdue + dueToday + upcoming;
+      document.getElementById("svcOverdue").textContent = overdue;
+      document.getElementById("svcToday").textContent = dueToday;
+      document.getElementById("svcUpcoming").textContent = upcoming;
 
-    const recent = [...allVehicles].sort((a, b) => (b.customer.createdAt || 0) - (a.customer.createdAt || 0)).slice(0, 8);
-    document.getElementById("recentEmpty").style.display = recent.length ? "none" : "block";
-    document.getElementById("recentVehicles").innerHTML = recent.map(item => {
-      const bikeLabel = [item.vehicle.bikeModel || "-", item.vehicle.bikeVariant || "", item.vehicle.bikeColor ? "(" + item.vehicle.bikeColor + ")" : ""].filter(Boolean).join(" ");
-      return `
-        <tr>
-          <td>${esc(item.customer.name)}</td>
-          <td>${esc(bikeLabel)}</td>
-          <td>${esc(item.vehicle.regNo || "-")}</td>
-          <td>${esc(item.customer.branch || "-")}</td>
-          <td>${esc(formatDateDDMMYYYY(item.info.nextDate))}</td>
-        </tr>
-      `;
-    }).join("");
-
-    const q = (document.getElementById("searchInput").value || "").trim().toLowerCase();
-    const branchF = document.getElementById("branchFilter").value;
-    const filteredCustomers = state.customers.filter(c => {
-      if (branchF && c.branch !== branchF) return false;
-      if (!q) return true;
-      const vText = (c.vehicles || []).map(v => [v.bikeModel, v.bikeVariant, v.bikeColor, v.regNo, v.chassisNo, v.motorNo, v.batteryNo, v.chargerNo].join(" ")).join(" ");
-      return [c.id, c.name, c.mobile1, c.mobile2, c.city, c.branch, vText].join(" ").toLowerCase().includes(q);
-    });
-
-    document.getElementById("customerEmpty").style.display = filteredCustomers.length ? "none" : "block";
-    document.getElementById("customerRows").innerHTML = filteredCustomers.map(c => {
-      const vHtml = (c.vehicles || []).map(v => {
-        const due = getVehicleDueInfo(c.id, v);
-        const specs = [
-          v.bikeVariant && "Variant: " + v.bikeVariant,
-          v.bikeColor && "Color: " + v.bikeColor,
-          v.boughtDate && "Bought: " + formatDateDDMMYYYY(v.boughtDate),
-          "Next due: " + formatDateDDMMYYYY(due.nextDate),
-          v.chassisNo && "Ch: " + v.chassisNo,
-          v.motorNo && "Mo: " + v.motorNo
-        ].filter(Boolean).join(" · ");
-        return `<div style="margin-bottom:5px;"><strong>${esc(v.bikeModel || "Vehicle")}</strong> ${v.regNo ? "(" + esc(v.regNo) + ")" : ""}<br><span style="color:#667085; font-size:12px;">${esc(specs)}</span></div>`;
+      const recent = [...allVehicles].sort((a, b) => (b.customer.createdAt || 0) - (a.customer.createdAt || 0)).slice(0, 8);
+      document.getElementById("recentEmpty").style.display = recent.length ? "none" : "block";
+      document.getElementById("recentVehicles").innerHTML = recent.map(item => {
+        const bikeLabel = [item.vehicle.bikeModel || "-", item.vehicle.bikeVariant || "", item.vehicle.bikeColor ? "(" + item.vehicle.bikeColor + ")" : ""].filter(Boolean).join(" ");
+        return `
+          <tr>
+            <td>${esc(item.customer.name)}</td>
+            <td>${esc(bikeLabel)}</td>
+            <td>${esc(item.vehicle.regNo || "-")}</td>
+            <td>${esc(item.customer.branch || "-")}</td>
+            <td>${esc(formatDateDDMMYYYY(item.info.nextDate))}</td>
+          </tr>
+        `;
       }).join("");
-      return `
-        <tr>
-          <td>${esc(c.id)}</td>
-          <td>
-            <a href="javascript:void(0)" style="font-weight:700; color:#155eef; text-decoration:none;" onclick="openCustomerServiceHistory('${c.id}')" title="View service history for ${esc(c.name)}">${esc(c.name)}</a>
-            ${c.email ? '<br><span style="color:#667085; font-size:12px;">' + esc(c.email) + "</span>" : ""}
-          </td>
-          <td>${esc(c.mobile1)}${c.mobile2 ? '<br><span style="color:#667085; font-size:12px;">' + esc(c.mobile2) + "</span>" : ""}</td>
-          <td>${esc(c.city || "-")}</td>
-          <td>${esc(c.branch || "-")}</td>
-          <td>${vHtml || "-"}</td>
-          <td>
-            <div class="inline-actions">
-              <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="openCustomerServiceHistory('${c.id}')">History</button>
-              <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="editCustomer('${c.id}')">Edit</button>
-              <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="deleteCustomer('${c.id}')">Delete</button>
-            </div>
-          </td>
-        </tr>
-      `;
-    }).join("");
-
-    const svcList = getFilteredServiceTrackingList();
-
-    document.getElementById("serviceEmpty").style.display = svcList.length ? "none" : "block";
-    document.getElementById("serviceRows").innerHTML = svcList.map(({ customer, vehicle, vIndex, info }) => {
-      let badge = '<span class="badge badge-ok">Scheduled</span>';
-      if (info.overdue) badge = '<span class="badge badge-overdue">Overdue</span>';
-      else if (info.dueToday) badge = '<span class="badge badge-today">Due Today</span>';
-      else if (info.upcoming30) badge = '<span class="badge badge-upcoming">Upcoming</span>';
-
-      const curCall = vehicle.callStatus || "Pending";
-      const bikeDesc = [vehicle.bikeModel || "-", vehicle.bikeVariant || "", vehicle.bikeColor ? "(" + vehicle.bikeColor + ")" : ""].filter(Boolean).join(" ");
-      return `
-        <tr>
-          <td><strong>${esc(customer.name)}</strong><br><span style="color:#667085; font-size:12px;">${esc(customer.branch || "")}</span></td>
-          <td><a href="tel:${esc(customer.mobile1)}">${esc(customer.mobile1)}</a></td>
-          <td>${esc(bikeDesc)}</td>
-          <td>${esc(vehicle.regNo || "-")}</td>
-          <td>${badge}<br><strong>${esc(formatDateDDMMYYYY(info.nextDate))}</strong><br><span style="color:#667085; font-size:11px;">${esc(info.basis)}</span></td>
-          <td>
-            <select onchange="updateVehicleFollowup('${customer.id}', ${vIndex}, 'callStatus', this.value)">
-              <option value="Pending" ${curCall === "Pending" ? "selected" : ""}>Pending</option>
-              <option value="Called" ${curCall === "Called" ? "selected" : ""}>Called</option>
-              <option value="No Answer" ${curCall === "No Answer" ? "selected" : ""}>No Answer</option>
-              <option value="Booked" ${curCall === "Booked" ? "selected" : ""}>Booked</option>
-            </select>
-          </td>
-          <td><input type="text" value="${esc(vehicle.comments || "")}" placeholder="Call note..." onchange="updateVehicleFollowup('${customer.id}', ${vIndex}, 'comments', this.value)"></td>
-          <td>
-            <div class="inline-actions">
-              <button type="button" class="primary" style="padding:5px 9px; font-size:12px;" onclick="openNewServiceForm('${customer.id}', ${vIndex})">+ Service</button>
-              <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="openCustomerServiceHistory('${customer.id}', '${vehicle.id}')">History</button>
-            </div>
-          </td>
-        </tr>
-      `;
-    }).join("");
-
-    const banner = document.getElementById("customerFilterBanner");
-    const activeCus = selectedHistoryCustomerId ? state.customers.find(x => x.id === selectedHistoryCustomerId) : null;
-    if (activeCus) {
-      banner.style.display = "flex";
-      document.getElementById("customerFilterLabel").textContent = `Showing service history for ${activeCus.name} (${activeCus.mobile1})`;
-    } else {
-      banner.style.display = "none";
     }
 
-    const hq = (document.getElementById("historySearch").value || "").trim().toLowerCase();
-    const hType = document.getElementById("historyTypeFilter").value;
-    const filteredHistory = [...state.services]
-      .sort((a, b) => compareDateStr(b.date, a.date) || (b.createdAt || 0) - (a.createdAt || 0))
-      .filter(s => {
-        if (selectedHistoryCustomerId && s.customerId !== selectedHistoryCustomerId) return false;
-        if (selectedHistoryVehicleId && s.vehicleId !== selectedHistoryVehicleId) return false;
-        if (hType !== "all" && s.type !== hType) return false;
-        if (!hq) return true;
-        const c = state.customers.find(x => x.id === s.customerId) || {};
-        const v = (c.vehicles || []).find(x => x.id === s.vehicleId) || {};
-        const hay = [
-          s.regNo, v.regNo, c.name, c.mobile1, s.type,
-          ...(s.partsList || []).map(p => p.name)
-        ].join(" ").toLowerCase();
-        return hay.includes(hq);
+    const searchInputEl = document.getElementById("searchInput");
+    const customerRowsEl = document.getElementById("customerRows");
+    if (searchInputEl && customerRowsEl) {
+      const q = (searchInputEl.value || "").trim().toLowerCase();
+      const branchF = document.getElementById("branchFilter")?.value || "";
+      const filteredCustomers = state.customers.filter(c => {
+        if (branchF && c.branch !== branchF) return false;
+        if (!q) return true;
+        const vText = (c.vehicles || []).map(v => [v.bikeModel, v.bikeVariant, v.bikeColor, v.regNo, v.chassisNo, v.motorNo, v.batteryNo, v.chargerNo].join(" ")).join(" ");
+        return [c.id, c.name, c.mobile1, c.mobile2, c.city, c.branch, vText].join(" ").toLowerCase().includes(q);
       });
 
-    const historyEmptyEl = document.getElementById("historyEmpty");
-    historyEmptyEl.style.display = filteredHistory.length ? "none" : "block";
-    historyEmptyEl.textContent = activeCus
-      ? `No service records found for ${activeCus.name} yet.`
-      : "Select a customer or add a service record to view service history.";
-    document.getElementById("historyRows").innerHTML = filteredHistory.map(s => {
-      const c = state.customers.find(x => x.id === s.customerId) || {};
-      const v = (c.vehicles || []).find(x => x.id === s.vehicleId) || {};
-      const partsHtml = (s.partsList || []).length
-        ? s.partsList.map(p => `<div style="font-size:12px;">${esc(p.name)} (₹${Number(p.amount || 0).toFixed(2)})</div>`).join("")
-        : '<span style="color:#667085; font-size:12px;">None</span>';
-      const total = Number(s.totalAmount ?? ((s.partsTotal || 0) + (s.labour || 0)));
-      const bikeTitle = [v.bikeModel || "-", v.bikeVariant || ""].filter(Boolean).join(" ");
-      return `
-        <tr>
-          <td>${esc(formatDateDDMMYYYY(s.date))}</td>
-          <td><strong>${esc(c.name || "Customer")}</strong><br><span style="color:#667085; font-size:12px;">${esc(c.mobile1 || "")}</span></td>
-          <td>${esc(bikeTitle)}<br><span style="color:#667085; font-size:12px;">${esc(s.regNo || v.regNo || "-")}</span></td>
-          <td>${esc(s.type)}</td>
-          <td>${partsHtml}</td>
-          <td>₹${Number(s.labour || 0).toFixed(2)}</td>
-          <td><strong>₹${total.toFixed(2)}</strong></td>
-          <td>${esc(formatDateDDMMYYYY(s.nextServiceDate))}</td>
-          <td>
-            <div class="inline-actions">
-              <button type="button" class="primary" style="padding:4px 8px; font-size:12px;" onclick="openInvoiceModal('${s.id}')">Invoice</button>
-              <button type="button" class="secondary" style="padding:4px 8px; font-size:12px;" onclick="openNewServiceForm('${s.customerId}', 0, '${s.id}')">Edit</button>
-              <button type="button" class="secondary" style="padding:4px 8px; font-size:12px;" onclick="deleteServiceRecord('${s.id}')">Delete</button>
-            </div>
-          </td>
-        </tr>
-      `;
-    }).join("");
+      document.getElementById("customerEmpty").style.display = filteredCustomers.length ? "none" : "block";
+      customerRowsEl.innerHTML = filteredCustomers.map(c => {
+        const vHtml = (c.vehicles || []).map(v => {
+          const due = getVehicleDueInfo(c.id, v);
+          const specs = [
+            v.bikeVariant && "Variant: " + v.bikeVariant,
+            v.bikeColor && "Color: " + v.bikeColor,
+            v.boughtDate && "Bought: " + formatDateDDMMYYYY(v.boughtDate),
+            "Next due: " + formatDateDDMMYYYY(due.nextDate),
+            v.chassisNo && "Ch: " + v.chassisNo,
+            v.motorNo && "Mo: " + v.motorNo
+          ].filter(Boolean).join(" · ");
+          return `<div style="margin-bottom:5px;"><strong>${esc(v.bikeModel || "Vehicle")}</strong> ${v.regNo ? "(" + esc(v.regNo) + ")" : ""}<br><span style="color:#667085; font-size:12px;">${esc(specs)}</span></div>`;
+        }).join("");
+        return `
+          <tr>
+            <td>${esc(c.id)}</td>
+            <td>
+              <a href="javascript:void(0)" style="font-weight:700; color:#155eef; text-decoration:none;" onclick="openCustomerServiceHistory('${c.id}')" title="View service history for ${esc(c.name)}">${esc(c.name)}</a>
+              ${c.email ? '<br><span style="color:#667085; font-size:12px;">' + esc(c.email) + "</span>" : ""}
+            </td>
+            <td>${esc(c.mobile1)}${c.mobile2 ? '<br><span style="color:#667085; font-size:12px;">' + esc(c.mobile2) + "</span>" : ""}</td>
+            <td>${esc(c.city || "-")}</td>
+            <td>${esc(c.branch || "-")}</td>
+            <td>${vHtml || "-"}</td>
+            <td>
+              <div class="inline-actions">
+                <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="openCustomerServiceHistory('${c.id}')">History</button>
+                <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="editCustomer('${c.id}')">Edit</button>
+                <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="deleteCustomer('${c.id}')">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    const serviceRowsEl = document.getElementById("serviceRows");
+    if (serviceRowsEl) {
+      const svcList = getFilteredServiceTrackingList();
+      document.getElementById("serviceEmpty").style.display = svcList.length ? "none" : "block";
+      serviceRowsEl.innerHTML = svcList.map(({ customer, vehicle, vIndex, info }) => {
+        let badge = '<span class="badge badge-ok">Scheduled</span>';
+        if (info.overdue) badge = '<span class="badge badge-overdue">Overdue</span>';
+        else if (info.dueToday) badge = '<span class="badge badge-today">Due Today</span>';
+        else if (info.upcoming30) badge = '<span class="badge badge-upcoming">Upcoming</span>';
+
+        const curCall = vehicle.callStatus || "Pending";
+        const bikeDesc = [vehicle.bikeModel || "-", vehicle.bikeVariant || "", vehicle.bikeColor ? "(" + vehicle.bikeColor + ")" : ""].filter(Boolean).join(" ");
+        return `
+          <tr>
+            <td><strong>${esc(customer.name)}</strong><br><span style="color:#667085; font-size:12px;">${esc(customer.branch || "")}</span></td>
+            <td><a href="tel:${esc(customer.mobile1)}">${esc(customer.mobile1)}</a></td>
+            <td>${esc(bikeDesc)}</td>
+            <td>${esc(vehicle.regNo || "-")}</td>
+            <td>${badge}<br><strong>${esc(formatDateDDMMYYYY(info.nextDate))}</strong><br><span style="color:#667085; font-size:11px;">${esc(info.basis)}</span></td>
+            <td>
+              <select onchange="updateVehicleFollowup('${customer.id}', ${vIndex}, 'callStatus', this.value)">
+                <option value="Pending" ${curCall === "Pending" ? "selected" : ""}>Pending</option>
+                <option value="Called" ${curCall === "Called" ? "selected" : ""}>Called</option>
+                <option value="No Answer" ${curCall === "No Answer" ? "selected" : ""}>No Answer</option>
+                <option value="Booked" ${curCall === "Booked" ? "selected" : ""}>Booked</option>
+              </select>
+            </td>
+            <td><input type="text" value="${esc(vehicle.comments || "")}" placeholder="Call note..." onchange="updateVehicleFollowup('${customer.id}', ${vIndex}, 'comments', this.value)"></td>
+            <td>
+              <div class="inline-actions">
+                <button type="button" class="primary" style="padding:5px 9px; font-size:12px;" onclick="openNewServiceForm('${customer.id}', ${vIndex})">+ Service</button>
+                <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="openCustomerServiceHistory('${customer.id}', '${vehicle.id}')">History</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    const banner = document.getElementById("customerFilterBanner");
+    const historyRowsEl = document.getElementById("historyRows");
+    if (banner && historyRowsEl) {
+      const activeCus = selectedHistoryCustomerId ? state.customers.find(x => x.id === selectedHistoryCustomerId) : null;
+      if (activeCus) {
+        banner.style.display = "flex";
+        document.getElementById("customerFilterLabel").textContent = `Showing service history for ${activeCus.name} (${activeCus.mobile1})`;
+      } else {
+        banner.style.display = "none";
+      }
+
+      const hq = (document.getElementById("historySearch")?.value || "").trim().toLowerCase();
+      const hType = document.getElementById("historyTypeFilter")?.value || "all";
+      const filteredHistory = [...state.services]
+        .sort((a, b) => compareDateStr(b.date, a.date) || (b.createdAt || 0) - (a.createdAt || 0))
+        .filter(s => {
+          if (selectedHistoryCustomerId && s.customerId !== selectedHistoryCustomerId) return false;
+          if (selectedHistoryVehicleId && s.vehicleId !== selectedHistoryVehicleId) return false;
+          if (hType !== "all" && s.type !== hType) return false;
+          if (!hq) return true;
+          const c = state.customers.find(x => x.id === s.customerId) || {};
+          const v = (c.vehicles || []).find(x => x.id === s.vehicleId) || {};
+          const hay = [
+            s.regNo, v.regNo, c.name, c.mobile1, s.type,
+            ...(s.partsList || []).map(p => p.name)
+          ].join(" ").toLowerCase();
+          return hay.includes(hq);
+        });
+
+      const historyEmptyEl = document.getElementById("historyEmpty");
+      if (historyEmptyEl) {
+        historyEmptyEl.style.display = filteredHistory.length ? "none" : "block";
+        historyEmptyEl.textContent = activeCus
+          ? `No service records found for ${activeCus.name} yet.`
+          : "Select a customer or add a service record to view service history.";
+      }
+      historyRowsEl.innerHTML = filteredHistory.map(s => {
+        const c = state.customers.find(x => x.id === s.customerId) || {};
+        const v = (c.vehicles || []).find(x => x.id === s.vehicleId) || {};
+        const partsHtml = (s.partsList || []).length
+          ? s.partsList.map(p => `<div style="font-size:12px;">${esc(p.name)} (₹${Number(p.amount || 0).toFixed(2)})</div>`).join("")
+          : '<span style="color:#667085; font-size:12px;">None</span>';
+        const total = Number(s.totalAmount ?? ((s.partsTotal || 0) + (s.labour || 0)));
+        const bikeTitle = [v.bikeModel || "-", v.bikeVariant || ""].filter(Boolean).join(" ");
+        return `
+          <tr>
+            <td>${esc(formatDateDDMMYYYY(s.date))}</td>
+            <td><strong>${esc(c.name || "Customer")}</strong><br><span style="color:#667085; font-size:12px;">${esc(c.mobile1 || "")}</span></td>
+            <td>${esc(bikeTitle)}<br><span style="color:#667085; font-size:12px;">${esc(s.regNo || v.regNo || "-")}</span></td>
+            <td>${esc(s.type)}</td>
+            <td>${partsHtml}</td>
+            <td>₹${Number(s.labour || 0).toFixed(2)}</td>
+            <td><strong>₹${total.toFixed(2)}</strong></td>
+            <td>${esc(formatDateDDMMYYYY(s.nextServiceDate))}</td>
+            <td>
+              <div class="inline-actions">
+                <button type="button" class="primary" style="padding:4px 8px; font-size:12px;" onclick="openInvoiceModal('${s.id}')">Invoice</button>
+                <button type="button" class="secondary" style="padding:4px 8px; font-size:12px;" onclick="openNewServiceForm('${s.customerId}', 0, '${s.id}')">Edit</button>
+                <button type="button" class="secondary" style="padding:4px 8px; font-size:12px;" onclick="deleteServiceRecord('${s.id}')">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
 
     renderMastersTab();
   } catch (e) {
@@ -1705,17 +1835,17 @@ function renderAll() {
   }
 }
 
-document.getElementById("searchInput").addEventListener("input", renderAll);
-document.getElementById("branchFilter").addEventListener("change", renderAll);
-document.getElementById("serviceFilter").addEventListener("change", renderAll);
-document.getElementById("callStatusFilter").addEventListener("change", renderAll);
-document.getElementById("historyCustomerSelect").addEventListener("change", e => {
+document.getElementById("searchInput")?.addEventListener("input", renderAll);
+document.getElementById("branchFilter")?.addEventListener("change", renderAll);
+document.getElementById("serviceFilter")?.addEventListener("change", renderAll);
+document.getElementById("callStatusFilter")?.addEventListener("change", renderAll);
+document.getElementById("historyCustomerSelect")?.addEventListener("change", e => {
   selectedHistoryCustomerId = e.target.value;
   selectedHistoryVehicleId = "";
   renderAll();
 });
-document.getElementById("historySearch").addEventListener("input", renderAll);
-document.getElementById("historyTypeFilter").addEventListener("change", renderAll);
+document.getElementById("historySearch")?.addEventListener("input", renderAll);
+document.getElementById("historyTypeFilter")?.addEventListener("change", renderAll);
 
 // --- CSV IMPORT & EXPORT / BACKUP ---
 function parseCsvLine(line, delimiter) {
@@ -1770,7 +1900,7 @@ function guessMapping(header) {
   return "";
 }
 
-document.getElementById("csvFile").addEventListener("change", async e => {
+document.getElementById("csvFile")?.addEventListener("change", async e => {
   const file = e.target.files[0];
   if (!file) return;
   parsedCsv = parseCsvText(await file.text());
@@ -1801,7 +1931,7 @@ function buildMappedRows() {
   });
 }
 
-document.getElementById("previewImport").addEventListener("click", () => {
+document.getElementById("previewImport")?.addEventListener("click", () => {
   currentPreview = buildMappedRows();
   const validCount = currentPreview.filter(r => r.valid).length;
   document.getElementById("previewSummary").textContent = `${validCount} of ${currentPreview.length} rows valid`;
@@ -1885,7 +2015,7 @@ async function handleConfirmImport() {
   showPage("customers");
 }
 
-document.getElementById("confirmImport").addEventListener("click", handleConfirmImport);
+document.getElementById("confirmImport")?.addEventListener("click", handleConfirmImport);
 document.getElementById("confirmImportTop")?.addEventListener("click", handleConfirmImport);
 
 function downloadFile(filename, content, mime) {
@@ -1902,7 +2032,7 @@ function toCsv(rows) {
   return "\uFEFF" + rows.map(r => r.map(v => '"' + String(v ?? "").replace(/"/g, '""') + '"').join(",")).join("\r\n");
 }
 
-document.getElementById("exportCustomersCsv").addEventListener("click", () => {
+document.getElementById("exportCustomersCsv")?.addEventListener("click", () => {
   const rows = [["Customer ID", "Customer Name", "Mobile 1", "Mobile 2", "Email", "City", "Branch", "Bike Model", "Bike Variant", "Bike Color", "Reg No", "Bought Date", "Next Service Due", "Chassis No", "Motor No", "Battery No", "Charger No"]];
   state.customers.forEach(c => {
     (c.vehicles || []).forEach(v => {
@@ -1913,7 +2043,7 @@ document.getElementById("exportCustomersCsv").addEventListener("click", () => {
   downloadFile("Showroom_Customers_Vehicles.csv", toCsv(rows), "text/csv;charset=utf-8;");
 });
 
-document.getElementById("exportServicesCsv").addEventListener("click", () => {
+document.getElementById("exportServicesCsv")?.addEventListener("click", () => {
   const rows = [["Invoice / Service ID", "Date", "Customer Name", "Mobile 1", "Reg No", "Service Type", "Parts & Amounts", "Labour Charges", "Total Amount", "Next Due Date"]];
   state.services.forEach(s => {
     const c = state.customers.find(x => x.id === s.customerId) || {};
@@ -1924,11 +2054,11 @@ document.getElementById("exportServicesCsv").addEventListener("click", () => {
   downloadFile("Showroom_Service_History.csv", toCsv(rows), "text/csv;charset=utf-8;");
 });
 
-document.getElementById("downloadJsonBackup").addEventListener("click", () => {
+document.getElementById("downloadJsonBackup")?.addEventListener("click", () => {
   downloadFile("Showroom_Full_Backup.json", JSON.stringify(state, null, 2), "application/json");
 });
 
-document.getElementById("restoreJsonFile").addEventListener("change", async e => {
+document.getElementById("restoreJsonFile")?.addEventListener("change", async e => {
   const f = e.target.files[0];
   if (!f) return;
   try {
@@ -1946,7 +2076,7 @@ document.getElementById("restoreJsonFile").addEventListener("change", async e =>
   e.target.value = "";
 });
 
-// Expose module functions used by inline onclick handlers in index.html
+// Expose module functions used by inline onclick handlers
 window.showPage = showPage;
 window.removeMasterItem = removeMasterItem;
 window.startEditPart = startEditPart;
