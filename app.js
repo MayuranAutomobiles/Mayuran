@@ -421,8 +421,8 @@ onAuthStateChanged(auth, async (user) => {
     if (confirmLogoutBtn) confirmLogoutBtn.style.display = "none";
 
     try {
-      await loadFromFirebase();
-     const urlParams = new URLSearchParams(window.location.search || "");
+     await loadFromFirebase();
+      const urlParams = new URLSearchParams(window.location.search || "");
       const paramCustomerId = (urlParams.get("customerId") || "").trim();
       const paramVehicleId = (urlParams.get("vehicleId") || "").trim();
       const paramVIndex = Number(urlParams.get("vIndex") || 0);
@@ -432,12 +432,15 @@ onAuthStateChanged(auth, async (user) => {
         selectedHistoryVehicleId = paramVehicleId;
       }
 
-      if (targetPage === "add-service") {
+      const initialPage = getRequestedInitialPage();
+      if (initialPage === "add-service") {
         await openNewServiceForm(paramCustomerId, isNaN(paramVIndex) ? 0 : paramVIndex, "");
         return;
       }
       renderAll();
-    } catch (error) {
+	  
+    }
+	catch (error) {
       console.error("Error loading data from Firebase:", error);
       if (authStatus) authStatus.textContent = "Signed in as: " + user.email + " (Firebase read error)";
       await showCenterAlert("Failed to load data from Firebase: " + error.message, "Load Error");
@@ -1715,8 +1718,6 @@ async function openNewServiceForm(cusId = "", vIndex = 0, editSvcId = "") {
   showPage("add-service");
 }
 
-  const effectiveCusId = cusId || selectedHistoryCustomerId || "";
-  const targetCustomer = effectiveCusId ? state.customers.find(x => x.id === effectiveCusId) : null;
 
   document.getElementById("svcFormTitle").textContent = "Record Service";
   document.getElementById("svcEditId").value = "";
