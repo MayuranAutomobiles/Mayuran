@@ -422,14 +422,20 @@ onAuthStateChanged(auth, async (user) => {
 
     try {
       await loadFromFirebase();
-      if (authStatus) authStatus.textContent = "Signed in as: " + user.email;
-      if (document.getElementById("customerForm")) resetCustomerForm();
-      const svcDateEl = document.getElementById("svcDate");
-      if (svcDateEl) svcDateEl.value = todayIso();
+     const urlParams = new URLSearchParams(window.location.search || "");
+      const paramCustomerId = (urlParams.get("customerId") || "").trim();
+      const paramVehicleId = (urlParams.get("vehicleId") || "").trim();
+      const paramVIndex = Number(urlParams.get("vIndex") || 0);
 
-      const targetPage = getRequestedInitialPage();
-      document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === targetPage));
-      syncActiveTabHighlight(targetPage);
+      if (paramCustomerId) {
+        selectedHistoryCustomerId = paramCustomerId;
+        selectedHistoryVehicleId = paramVehicleId;
+      }
+
+      if (targetPage === "add-service") {
+        await openNewServiceForm(paramCustomerId, isNaN(paramVIndex) ? 0 : paramVIndex, "");
+        return;
+      }
       renderAll();
     } catch (error) {
       console.error("Error loading data from Firebase:", error);
@@ -786,6 +792,13 @@ function getMasterWarnElementId(group) {
   return map[group] || "";
 }
 
+const EDIT_PENCIL_ICON = `
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 20h9"></path>
+    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+  </svg>
+`;
+
 function renderStringMasterList(listId, group, placeholderLabel) {
   const listEl = document.getElementById(listId);
   if (!listEl) return;
@@ -807,29 +820,64 @@ function renderStringMasterList(listId, group, placeholderLabel) {
       <li>
         <span>${esc(item)}</span>
         <div class="action-row-single">
-          <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="startEditMasterString('${group}', ${i})">Edit</button>
+          <button type="button" class="icon-btn edit" title="Edit ${esc(item)}" aria-label="Edit ${esc(item)}" onclick="startEditMasterString('${group}', ${i})">${EDIT_PENCIL_ICON}</button>
           <button type="button" class="btn-delete-red" onclick="removeMasterItem('${group}', ${i})">Remove</button>
         </div>
       </li>
     `;
   }).join("");
 }
+function renderMastersTab() {
+  const bList = document.getElementById("masterBranchList");
+  const mList = document.getElementById("masterModelList");
+  const vList = document.getElementById("masterVariantList");
+  const cList = document.getElementById("masterColorList");
+  const pList = document.getElementById("masterPartList");
+  if (!bList || !mList || !vList || !cList || !pList) return;
 
-function startEditMasterString(group, index) {
-  editingMasterString = { group, index };
-  const warnId = getMasterWarnElementId(group);
-  if (warnId) {
-    const warn = document.getElementById(warnId);
-    if (warn) warn.style.display = "none";
-  }
-  renderMastersTab();
-  setTimeout(() => {
-    const inp = document.getElementById("editMasterStringInput");
-    if (inp) {
-      inp.focus();
-      inp.select();
+  renderStringMasterList("masterBranchList", "branches", "Branch name");
+  renderStringMasterList("masterModelList", "models", "Bike model");
+  renderStringMasterList("masterVariantList", "variants", "Bike variant");
+  renderStringMasterList("masterColorList", "colors", "Bike color");
+
+  pList.innerHTML = state.masters.parts.map((p, i) => {
+    if (editingMasterPartIndex === i) {
+      return `
+        <li>
+          <div style="display:flex; gap:6px; flex:1; flex-wrap:wrap;">
+            <input type="text" id="editPartNameInput" value="${esc(p.name)}" style="flex:1; min-width:110px; padding:4px 7px; font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditPart(${i});}else if(event.key==='Escape'){event.preventDefault();cancelEditPart();}">
+            <input type="number" min="0" step="0.01" id="editPartPriceInput" value="${Number(p.price || 0)}" style="width:85px; padding:4px 7px; font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditPart(${i});}else if(event.key==='Escape'){event.preventDefault();cancelEditPart();}">
+          </div>
+          <div class="inline-actions">
+            <button type="button" class="primary" style="padding:3px 8px; font-size:11px;" onclick="saveEditPart(${i})">Save</button>
+            <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="cancelEditPart()">Cancel</button>
+          </div>
+        </li>
+      `;
     }
-  }, 0);
+    return `
+      <li>
+        <span><strong>${esc(p.name)}</strong> — ₹${Number(p.price || 0).toFixed(2)}</span>
+        <div class="action-row-single">
+          <button type="button" class="icon-btn edit" title="Edit ${esc(p.name)}" aria-label="Edit ${esc(p.name)}" onclick="startEditPart(${i})">${EDIT_PENCIL_ICON}</button>
+          <button type="button" class="btn-delete-red" onclick="removeMasterItem('parts', ${i})">Remove</button>
+        </div>
+      </li>
+    `;
+  }).join("");
+
+  const inv = normalizeInvoiceSettings(state.masters.invoiceSettings);
+  const invShopName = document.getElementById("invShopName");
+  if (!invShopName) return;
+  invShopName.value = inv.shopName;
+  document.getElementById("invSubtitle").value = inv.subtitle;
+  document.getElementById("invContact").value = inv.contact;
+  document.getElementById("invAddress").value = inv.address;
+  document.getElementById("invPrefix").value = inv.prefix;
+  document.getElementById("invCustomerSignLabel").value = inv.customerSignLabel;
+  document.getElementById("invAuthSignLabel").value = inv.authSignLabel;
+  document.getElementById("invFooterNote").value = inv.footerNote;
+  renderBranchContactInputs();
 }
 
 function cancelEditMasterString() {
@@ -861,29 +909,48 @@ async function saveEditMasterString(group, index) {
 
   if (warn) warn.style.display = "none";
   const snapshotMasters = JSON.parse(JSON.stringify(state.masters));
+  const snapshotCustomers = JSON.parse(JSON.stringify(state.customers));
   const oldLabel = state.masters[group][index];
   state.masters[group][index] = formatted;
 
-  if (group === "branches" && oldLabel && oldLabel !== formatted) {
-    state.masters.invoiceSettings = normalizeInvoiceSettings(state.masters.invoiceSettings);
-    const existingContact = state.masters.invoiceSettings.branchContacts[oldLabel] ?? "";
-    delete state.masters.invoiceSettings.branchContacts[oldLabel];
-    if (!(formatted in state.masters.invoiceSettings.branchContacts) || !state.masters.invoiceSettings.branchContacts[formatted]) {
-      state.masters.invoiceSettings.branchContacts[formatted] = existingContact;
+  if (oldLabel && oldLabel !== formatted) {
+    const oldLower = String(oldLabel).trim().toLowerCase();
+
+    if (group === "branches") {
+      state.masters.invoiceSettings = normalizeInvoiceSettings(state.masters.invoiceSettings);
+      const existingContact = state.masters.invoiceSettings.branchContacts[oldLabel] ?? "";
+      delete state.masters.invoiceSettings.branchContacts[oldLabel];
+      if (!(formatted in state.masters.invoiceSettings.branchContacts) || !state.masters.invoiceSettings.branchContacts[formatted]) {
+        state.masters.invoiceSettings.branchContacts[formatted] = existingContact;
+      }
+      state.customers.forEach(c => {
+        if (String(c.branch || "").trim().toLowerCase() === oldLower) {
+          c.branch = formatted;
+        }
+      });
+    } else if (group === "models" || group === "variants" || group === "colors") {
+      const field = group === "models" ? "bikeModel" : (group === "variants" ? "bikeVariant" : "bikeColor");
+      state.customers.forEach(c => {
+        (c.vehicles || []).forEach(v => {
+          if (String(v[field] || "").trim().toLowerCase() === oldLower) {
+            v[field] = formatted;
+          }
+        });
+      });
     }
   }
 
   if (!(await saveToFirebase())) {
     state.masters = snapshotMasters;
+    state.customers = snapshotCustomers;
     renderMastersTab();
     return;
   }
 
   editingMasterString = { group: null, index: null };
   syncBranchDropdowns();
-  renderMastersTab();
+  renderAll();
 }
-
 function renderMastersTab() {
   const bList = document.getElementById("masterBranchList");
   const mList = document.getElementById("masterModelList");
@@ -1403,6 +1470,16 @@ function openCustomerServiceHistory(cusId, vehicleId = "") {
   if (hSearch) hSearch.value = "";
   const hType = document.getElementById("historyTypeFilter");
   if (hType) hType.value = "all";
+
+  const currentFile = document.body?.dataset?.pageFile || "";
+  if (currentFile !== "operations.html") {
+    const params = new URLSearchParams({ page: "history" });
+    if (cusId) params.set("customerId", cusId);
+    if (vehicleId) params.set("vehicleId", vehicleId);
+    window.location.href = `operations.html?${params.toString()}`;
+    return;
+  }
+
   showPage("history");
 }
 
@@ -1411,6 +1488,10 @@ function clearHistoryCustomerFilter() {
   selectedHistoryVehicleId = "";
   const cusSel = document.getElementById("historyCustomerSelect");
   if (cusSel) cusSel.value = "";
+  if (window.location.search) {
+    const cleanUrl = `${window.location.pathname}?page=history`;
+    window.history.replaceState({}, "", cleanUrl);
+  }
   renderAll();
 }
 
@@ -1626,6 +1707,15 @@ async function openNewServiceForm(cusId = "", vIndex = 0, editSvcId = "") {
     return;
   }
 
+  const currentFile = document.body?.dataset?.pageFile || "";
+  if (currentFile !== "operations.html" && !editSvcId) {
+    const params = new URLSearchParams({ page: "add-service" });
+    if (cusId) params.set("customerId", cusId);
+    if (vIndex) params.set("vIndex", String(vIndex));
+    window.location.href = `operations.html?${params.toString()}`;
+    return;
+  }
+
   const form = document.getElementById("serviceForm");
   if (!form) return;
   form.reset();
@@ -1652,6 +1742,30 @@ async function openNewServiceForm(cusId = "", vIndex = 0, editSvcId = "") {
     showPage("add-service");
     return;
   }
+
+  const effectiveCusId = cusId || selectedHistoryCustomerId || "";
+  const targetCustomer = effectiveCusId ? state.customers.find(x => x.id === effectiveCusId) : null;
+
+  document.getElementById("svcFormTitle").textContent = "Record Service";
+  document.getElementById("svcEditId").value = "";
+  document.getElementById("svcVehicleSelect").disabled = false;
+  populateServiceCustomerDropdown(targetCustomer ? targetCustomer.id : "", false);
+
+  if (targetCustomer) {
+    const preferredVehId = !cusId && selectedHistoryVehicleId ? selectedHistoryVehicleId : "";
+    populateServiceVehicleDropdown(targetCustomer.id, preferredVehId, vIndex, true);
+  } else {
+    populateServiceVehicleDropdown("", "", 0, true);
+    document.getElementById("svcType").value = "First Service";
+    document.getElementById("svcOdo").value = "0";
+  }
+
+  document.getElementById("svcDate").value = todayIso();
+  document.getElementById("svcLabour").value = "0";
+  document.getElementById("svcIntervalDropdown").value = "3";
+  renderPartsChecklist([]);
+  showPage("add-service");
+}
 
   const effectiveCusId = cusId || selectedHistoryCustomerId || "";
   const targetCustomer = effectiveCusId ? state.customers.find(x => x.id === effectiveCusId) : null;
