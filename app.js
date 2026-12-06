@@ -407,8 +407,17 @@ function syncActiveTabHighlight(activePageId = "") {
   });
 }
 
-// Highlight tab immediately on load
-syncActiveTabHighlight(getRequestedInitialPage());
+function activateInitialPage() {
+  const id = getRequestedInitialPage();
+  const target = document.getElementById(id);
+  if (!target) return id;
+  document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === id));
+  syncActiveTabHighlight(id);
+  return id;
+}
+
+// Show the requested section and highlight its tab immediately on load
+activateInitialPage();
 
 onAuthStateChanged(auth, async (user) => {
   if (user) {
@@ -432,11 +441,19 @@ onAuthStateChanged(auth, async (user) => {
         selectedHistoryVehicleId = paramVehicleId;
       }
 
-      const initialPage = getRequestedInitialPage();
+       const initialPage = getRequestedInitialPage();
       if (initialPage === "add-service") {
         await openNewServiceForm(paramCustomerId, isNaN(paramVIndex) ? 0 : paramVIndex, "");
         return;
       }
+      if (initialPage === "add-spare-sale") {
+        openSpareSaleForm("");
+        return;
+      }
+      if (initialPage === "add") {
+        resetCustomerForm();
+      }
+      activateInitialPage();
       renderAll();
 	  
     }
