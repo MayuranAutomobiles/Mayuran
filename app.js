@@ -827,58 +827,6 @@ function renderStringMasterList(listId, group, placeholderLabel) {
     `;
   }).join("");
 }
-function renderMastersTab() {
-  const bList = document.getElementById("masterBranchList");
-  const mList = document.getElementById("masterModelList");
-  const vList = document.getElementById("masterVariantList");
-  const cList = document.getElementById("masterColorList");
-  const pList = document.getElementById("masterPartList");
-  if (!bList || !mList || !vList || !cList || !pList) return;
-
-  renderStringMasterList("masterBranchList", "branches", "Branch name");
-  renderStringMasterList("masterModelList", "models", "Bike model");
-  renderStringMasterList("masterVariantList", "variants", "Bike variant");
-  renderStringMasterList("masterColorList", "colors", "Bike color");
-
-  pList.innerHTML = state.masters.parts.map((p, i) => {
-    if (editingMasterPartIndex === i) {
-      return `
-        <li>
-          <div style="display:flex; gap:6px; flex:1; flex-wrap:wrap;">
-            <input type="text" id="editPartNameInput" value="${esc(p.name)}" style="flex:1; min-width:110px; padding:4px 7px; font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditPart(${i});}else if(event.key==='Escape'){event.preventDefault();cancelEditPart();}">
-            <input type="number" min="0" step="0.01" id="editPartPriceInput" value="${Number(p.price || 0)}" style="width:85px; padding:4px 7px; font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditPart(${i});}else if(event.key==='Escape'){event.preventDefault();cancelEditPart();}">
-          </div>
-          <div class="inline-actions">
-            <button type="button" class="primary" style="padding:3px 8px; font-size:11px;" onclick="saveEditPart(${i})">Save</button>
-            <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="cancelEditPart()">Cancel</button>
-          </div>
-        </li>
-      `;
-    }
-    return `
-      <li>
-        <span><strong>${esc(p.name)}</strong> — ₹${Number(p.price || 0).toFixed(2)}</span>
-        <div class="action-row-single">
-          <button type="button" class="icon-btn edit" title="Edit ${esc(p.name)}" aria-label="Edit ${esc(p.name)}" onclick="startEditPart(${i})">${EDIT_PENCIL_ICON}</button>
-          <button type="button" class="btn-delete-red" onclick="removeMasterItem('parts', ${i})">Remove</button>
-        </div>
-      </li>
-    `;
-  }).join("");
-
-  const inv = normalizeInvoiceSettings(state.masters.invoiceSettings);
-  const invShopName = document.getElementById("invShopName");
-  if (!invShopName) return;
-  invShopName.value = inv.shopName;
-  document.getElementById("invSubtitle").value = inv.subtitle;
-  document.getElementById("invContact").value = inv.contact;
-  document.getElementById("invAddress").value = inv.address;
-  document.getElementById("invPrefix").value = inv.prefix;
-  document.getElementById("invCustomerSignLabel").value = inv.customerSignLabel;
-  document.getElementById("invAuthSignLabel").value = inv.authSignLabel;
-  document.getElementById("invFooterNote").value = inv.footerNote;
-  renderBranchContactInputs();
-}
 
 function cancelEditMasterString() {
   const group = editingMasterString.group;
