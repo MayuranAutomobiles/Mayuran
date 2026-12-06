@@ -445,7 +445,7 @@ onAuthStateChanged(auth, async (user) => {
       if (authStatus) authStatus.textContent = "Signed in as: " + user.email + " (Firebase read error)";
       await showCenterAlert("Failed to load data from Firebase: " + error.message, "Load Error");
     }
-  } else {
+   } else {
     state = createEmptyState();
     selectedHistoryCustomerId = "";
     selectedHistoryVehicleId = "";
@@ -456,6 +456,11 @@ onAuthStateChanged(auth, async (user) => {
     if (appSection) appSection.style.display = "none";
     if (logoutControls) logoutControls.style.display = "none";
     if (confirmLogoutBtn) confirmLogoutBtn.style.display = "none";
+
+    const currentFile = document.body?.dataset?.pageFile || "";
+    if (currentFile !== "index.html") {
+      window.location.href = "index.html";
+    }
   }
 });
 
@@ -842,6 +847,17 @@ function cancelEditMasterString() {
   renderMastersTab();
 }
 
+function startEditMasterString(group, index) {
+  editingMasterString = { group, index };
+  editingMasterPartIndex = null;
+  const warn = document.getElementById(getMasterWarnElementId(group));
+  if (warn) warn.style.display = "none";
+  renderMastersTab();
+  setTimeout(() => {
+    const inp = document.getElementById("editMasterStringInput");
+    if (inp) { inp.focus(); inp.select(); }
+  }, 0);
+}
 async function saveEditMasterString(group, index) {
   const input = document.getElementById("editMasterStringInput");
   const warnId = getMasterWarnElementId(group);
@@ -1718,27 +1734,6 @@ async function openNewServiceForm(cusId = "", vIndex = 0, editSvcId = "") {
   showPage("add-service");
 }
 
-
-  document.getElementById("svcFormTitle").textContent = "Record Service";
-  document.getElementById("svcEditId").value = "";
-  document.getElementById("svcVehicleSelect").disabled = false;
-  populateServiceCustomerDropdown(targetCustomer ? targetCustomer.id : "", false);
-
-  if (targetCustomer) {
-    const preferredVehId = !cusId && selectedHistoryVehicleId ? selectedHistoryVehicleId : "";
-    populateServiceVehicleDropdown(targetCustomer.id, preferredVehId, vIndex, true);
-  } else {
-    populateServiceVehicleDropdown("", "", 0, true);
-    document.getElementById("svcType").value = "First Service";
-    document.getElementById("svcOdo").value = "0";
-  }
-
-  document.getElementById("svcDate").value = todayIso();
-  document.getElementById("svcLabour").value = "0";
-  document.getElementById("svcIntervalDropdown").value = "3";
-  renderPartsChecklist([]);
-  showPage("add-service");
-}
 
 document.getElementById("openNewServiceFromHistory")?.addEventListener("click", () => openNewServiceForm(""));
 
