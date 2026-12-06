@@ -185,6 +185,7 @@ let currentPreview = [];
 let selectedHistoryCustomerId = "";
 let selectedHistoryVehicleId = "";
 let editingMasterPartIndex = null;
+let editingMasterString = { group: null, index: null };
 let uidCounter = 0;
 
 // --- CENTERED IN-APP MODAL POP-UP (ALERT & CONFIRM) ---
@@ -223,6 +224,7 @@ function showCenterAlert(message, title = "Notice") {
     msgEl.textContent = String(message ?? "");
     cancelBtn.style.display = "none";
     okBtn.textContent = "OK";
+    okBtn.className = "primary";
     overlay.classList.add("open");
     okBtn.focus();
 
@@ -438,6 +440,8 @@ onAuthStateChanged(auth, async (user) => {
     state = createEmptyState();
     selectedHistoryCustomerId = "";
     selectedHistoryVehicleId = "";
+    editingMasterPartIndex = null;
+    editingMasterString = { group: null, index: null };
     if (authStatus) authStatus.textContent = "Please log in.";
     if (loginSection) loginSection.style.display = "block";
     if (appSection) appSection.style.display = "none";
@@ -771,6 +775,115 @@ function renderBranchContactInputs() {
   }).join("");
 }
 
+function getMasterWarnElementId(group) {
+  const map = {
+    branches: "warn-masterBranch",
+    models: "warn-masterModel",
+    variants: "warn-masterVariant",
+    colors: "warn-masterColor",
+    parts: "warn-masterPart"
+  };
+  return map[group] || "";
+}
+
+function renderStringMasterList(listId, group, placeholderLabel) {
+  const listEl = document.getElementById(listId);
+  if (!listEl) return;
+
+  listEl.innerHTML = state.masters[group].map((item, i) => {
+    const isEditing = editingMasterString.group === group && editingMasterString.index === i;
+    if (isEditing) {
+      return `
+        <li>
+          <input type="text" id="editMasterStringInput" value="${esc(item)}" placeholder="${esc(placeholderLabel)}" style="flex:1; min-width:120px; padding:4px 7px; font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditMasterString('${group}', ${i});}else if(event.key==='Escape'){event.preventDefault();cancelEditMasterString();}">
+          <div class="inline-actions">
+            <button type="button" class="primary" style="padding:3px 8px; font-size:11px;" onclick="saveEditMasterString('${group}', ${i})">Save</button>
+            <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="cancelEditMasterString()">Cancel</button>
+          </div>
+        </li>
+      `;
+    }
+    return `
+      <li>
+        <span>${esc(item)}</span>
+        <div class="action-row-single">
+          <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="startEditMasterString('${group}', ${i})">Edit</button>
+          <button type="button" class="btn-delete-red" onclick="removeMasterItem('${group}', ${i})">Remove</button>
+        </div>
+      </li>
+    `;
+  }).join("");
+}
+
+function startEditMasterString(group, index) {
+  editingMasterString = { group, index };
+  const warnId = getMasterWarnElementId(group);
+  if (warnId) {
+    const warn = document.getElementById(warnId);
+    if (warn) warn.style.display = "none";
+  }
+  renderMastersTab();
+  setTimeout(() => {
+    const inp = document.getElementById("editMasterStringInput");
+    if (inp) {
+      inp.focus();
+      inp.select();
+    }
+  }, 0);
+}
+
+function cancelEditMasterString() {
+  const group = editingMasterString.group;
+  editingMasterString = { group: null, index: null };
+  if (group) {
+    const warnId = getMasterWarnElementId(group);
+    const warn = warnId ? document.getElementById(warnId) : null;
+    if (warn) warn.style.display = "none";
+  }
+  renderMastersTab();
+}
+
+async function saveEditMasterString(group, index) {
+  const input = document.getElementById("editMasterStringInput");
+  const warnId = getMasterWarnElementId(group);
+  const warn = warnId ? document.getElementById(warnId) : null;
+  const formatted = toSentenceCase(input?.value || "");
+  if (!formatted) return;
+
+  const duplicate = state.masters[group].some((item, idx) => idx !== index && String(item).trim().toLowerCase() === formatted.toLowerCase());
+  if (duplicate) {
+    if (warn) {
+      warn.textContent = "Warning: Item already exists!";
+      warn.style.display = "block";
+    }
+    return;
+  }
+
+  if (warn) warn.style.display = "none";
+  const snapshotMasters = JSON.parse(JSON.stringify(state.masters));
+  const oldLabel = state.masters[group][index];
+  state.masters[group][index] = formatted;
+
+  if (group === "branches" && oldLabel && oldLabel !== formatted) {
+    state.masters.invoiceSettings = normalizeInvoiceSettings(state.masters.invoiceSettings);
+    const existingContact = state.masters.invoiceSettings.branchContacts[oldLabel] ?? "";
+    delete state.masters.invoiceSettings.branchContacts[oldLabel];
+    if (!(formatted in state.masters.invoiceSettings.branchContacts) || !state.masters.invoiceSettings.branchContacts[formatted]) {
+      state.masters.invoiceSettings.branchContacts[formatted] = existingContact;
+    }
+  }
+
+  if (!(await saveToFirebase())) {
+    state.masters = snapshotMasters;
+    renderMastersTab();
+    return;
+  }
+
+  editingMasterString = { group: null, index: null };
+  syncBranchDropdowns();
+  renderMastersTab();
+}
+
 function renderMastersTab() {
   const bList = document.getElementById("masterBranchList");
   const mList = document.getElementById("masterModelList");
@@ -779,41 +892,18 @@ function renderMastersTab() {
   const pList = document.getElementById("masterPartList");
   if (!bList || !mList || !vList || !cList || !pList) return;
 
-  bList.innerHTML = state.masters.branches.map((b, i) => `
-    <li>
-      <span>${esc(b)}</span>
-      <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="removeMasterItem('branches', ${i})">Remove</button>
-    </li>
-  `).join("");
-
-  mList.innerHTML = state.masters.models.map((m, i) => `
-    <li>
-      <span>${esc(m)}</span>
-      <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="removeMasterItem('models', ${i})">Remove</button>
-    </li>
-  `).join("");
-
-  vList.innerHTML = state.masters.variants.map((v, i) => `
-    <li>
-      <span>${esc(v)}</span>
-      <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="removeMasterItem('variants', ${i})">Remove</button>
-    </li>
-  `).join("");
-
-  cList.innerHTML = state.masters.colors.map((c, i) => `
-    <li>
-      <span>${esc(c)}</span>
-      <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="removeMasterItem('colors', ${i})">Remove</button>
-    </li>
-  `).join("");
+  renderStringMasterList("masterBranchList", "branches", "Branch name");
+  renderStringMasterList("masterModelList", "models", "Bike model");
+  renderStringMasterList("masterVariantList", "variants", "Bike variant");
+  renderStringMasterList("masterColorList", "colors", "Bike color");
 
   pList.innerHTML = state.masters.parts.map((p, i) => {
     if (editingMasterPartIndex === i) {
       return `
         <li>
           <div style="display:flex; gap:6px; flex:1; flex-wrap:wrap;">
-            <input type="text" id="editPartNameInput" value="${esc(p.name)}" style="flex:1; min-width:110px; padding:4px 7px; font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditPart(${i});}">
-            <input type="number" min="0" step="0.01" id="editPartPriceInput" value="${Number(p.price || 0)}" style="width:85px; padding:4px 7px; font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditPart(${i});}">
+            <input type="text" id="editPartNameInput" value="${esc(p.name)}" style="flex:1; min-width:110px; padding:4px 7px; font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditPart(${i});}else if(event.key==='Escape'){event.preventDefault();cancelEditPart();}">
+            <input type="number" min="0" step="0.01" id="editPartPriceInput" value="${Number(p.price || 0)}" style="width:85px; padding:4px 7px; font-size:12px;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveEditPart(${i});}else if(event.key==='Escape'){event.preventDefault();cancelEditPart();}">
           </div>
           <div class="inline-actions">
             <button type="button" class="primary" style="padding:3px 8px; font-size:11px;" onclick="saveEditPart(${i})">Save</button>
@@ -825,9 +915,9 @@ function renderMastersTab() {
     return `
       <li>
         <span><strong>${esc(p.name)}</strong> — ₹${Number(p.price || 0).toFixed(2)}</span>
-        <div class="inline-actions">
+        <div class="action-row-single">
           <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="startEditPart(${i})">Edit</button>
-          <button type="button" class="secondary" style="padding:3px 8px; font-size:11px;" onclick="removeMasterItem('parts', ${i})">Remove</button>
+          <button type="button" class="btn-delete-red" onclick="removeMasterItem('parts', ${i})">Remove</button>
         </div>
       </li>
     `;
@@ -881,7 +971,16 @@ document.getElementById("saveInvoiceSettingsBtn")?.addEventListener("click", asy
 
 function startEditPart(index) {
   editingMasterPartIndex = index;
+  const warn = document.getElementById("warn-masterPart");
+  if (warn) warn.style.display = "none";
   renderMastersTab();
+  setTimeout(() => {
+    const inp = document.getElementById("editPartNameInput");
+    if (inp) {
+      inp.focus();
+      inp.select();
+    }
+  }, 0);
 }
 
 function cancelEditPart() {
@@ -909,10 +1008,11 @@ async function saveEditPart(index) {
   }
 
   if (warn) warn.style.display = "none";
-  const prevPart = state.masters.parts[index];
+  const snapshotMasters = JSON.parse(JSON.stringify(state.masters));
   state.masters.parts[index] = { name: newName, price: isNaN(newPrice) ? 0 : newPrice };
   if (!(await saveToFirebase())) {
-    state.masters.parts[index] = prevPart;
+    state.masters = snapshotMasters;
+    renderMastersTab();
     return;
   }
   editingMasterPartIndex = null;
@@ -945,13 +1045,14 @@ async function removeMasterItem(group, index) {
     return;
   }
 
-  // Build candidate state first; only mutate live state after saveToFirebase() succeeds
   const snapshotMasters = JSON.parse(JSON.stringify(state.masters));
-  state.masters[group].splice(index, 1);
-  if (group === "branches" && state.masters.invoiceSettings?.branchContacts) {
-    delete state.masters.invoiceSettings.branchContacts[label];
+  const nextMasters = JSON.parse(JSON.stringify(state.masters));
+  nextMasters[group].splice(index, 1);
+  if (group === "branches" && nextMasters.invoiceSettings?.branchContacts) {
+    delete nextMasters.invoiceSettings.branchContacts[label];
   }
 
+  state.masters = nextMasters;
   const saved = await saveToFirebase();
   if (!saved) {
     state.masters = snapshotMasters;
@@ -959,9 +1060,14 @@ async function removeMasterItem(group, index) {
     return;
   }
 
-  if (group === "parts" && editingMasterPartIndex === index) {
-    editingMasterPartIndex = null;
+  if (group === "parts") {
+    if (editingMasterPartIndex === index) editingMasterPartIndex = null;
+    else if (typeof editingMasterPartIndex === "number" && editingMasterPartIndex > index) editingMasterPartIndex--;
+  } else if (editingMasterString.group === group) {
+    if (editingMasterString.index === index) editingMasterString = { group: null, index: null };
+    else if (typeof editingMasterString.index === "number" && editingMasterString.index > index) editingMasterString.index--;
   }
+
   syncBranchDropdowns();
   renderMastersTab();
 }
@@ -974,7 +1080,10 @@ async function addMasterStringItem(group, inputId, warnId) {
   if (!formatted) return;
   const existing = state.masters[group].find(x => String(x).trim().toLowerCase() === formatted.toLowerCase());
   if (existing) {
-    if (warn) warn.style.display = "block";
+    if (warn) {
+      warn.textContent = "Warning: Item already exists!";
+      warn.style.display = "block";
+    }
     return;
   }
   if (warn) warn.style.display = "none";
@@ -2134,7 +2243,7 @@ function renderAll() {
               <div class="action-row-single">
                 <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="openCustomerServiceHistory('${c.id}')">History</button>
                 <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="editCustomer('${c.id}')">Edit</button>
-                <button type="button" class="btn-delete-red" style="padding:5px 9px; font-size:12px;" onclick="deleteCustomer('${c.id}')">Delete</button>
+                <button type="button" class="btn-delete-red" onclick="deleteCustomer('${c.id}')">Delete</button>
               </div>
             </td>
           </tr>
@@ -2174,7 +2283,7 @@ function renderAll() {
               <div class="action-row-single">
                 <button type="button" class="primary" style="padding:5px 9px; font-size:12px;" onclick="openNewServiceForm('${customer.id}', ${vIndex})">+ Service</button>
                 <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="openCustomerServiceHistory('${customer.id}', '${vehicle.id}')">History</button>
-                <button type="button" class="btn-delete-red" onclick="deleteCustomer('${customer.id}')">Delete</button>
+                <button type="button" class="btn-delete-red" style="padding:5px 9px; font-size:12px;" onclick="deleteCustomer('${customer.id}')">Delete</button>
               </div>
             </td>
           </tr>
@@ -2564,6 +2673,9 @@ document.getElementById("restoreJsonFile")?.addEventListener("change", async e =
 // Expose module functions used by inline onclick handlers
 window.showPage = showPage;
 window.removeMasterItem = removeMasterItem;
+window.startEditMasterString = startEditMasterString;
+window.saveEditMasterString = saveEditMasterString;
+window.cancelEditMasterString = cancelEditMasterString;
 window.startEditPart = startEditPart;
 window.saveEditPart = saveEditPart;
 window.cancelEditPart = cancelEditPart;

@@ -16,6 +16,17 @@
     .icon-btn.confirm-logout { background: #b42318; border-color: #b42318; color: #fff; }
     .icon-btn.confirm-logout:hover { background: #912018; }
 
+    .action-row-single { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; white-space: nowrap; }
+    .btn-delete-red { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; font-size: 12px; border-radius: 7px; border: 1px solid #fecdca; background: #fef3f2; color: #b42318; font-weight: 600; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+    .btn-delete-red:hover { background: #b42318; border-color: #b42318; color: #fff; }
+
+    .center-dialog-overlay { position: fixed; inset: 0; background: rgba(16, 24, 40, 0.48); display: none; align-items: center; justify-content: center; z-index: 2500; padding: 16px; }
+    .center-dialog-overlay.open { display: flex; }
+    .center-dialog-card { background: #fff; border: 1px solid #d0d5dd; border-radius: 12px; padding: 22px 24px; width: 100%; max-width: 440px; box-shadow: 0 12px 32px rgba(16, 24, 40, 0.22); }
+    .center-dialog-title { margin: 0 0 8px; font-size: 17px; color: #101828; }
+    .center-dialog-message { margin: 0 0 18px; font-size: 14px; line-height: 1.5; color: #344054; white-space: pre-line; }
+    .center-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
     .field-with-plus { display: flex; gap: 6px; align-items: center; }
     .field-with-plus select, .field-with-plus input { flex: 1; }
     .plus-btn { padding: 7px 12px; font-weight: 700; line-height: 1; cursor: pointer; }
@@ -69,7 +80,7 @@
       <!-- MASTER DATA -->
       <section id="masters" class="page active">
         <div class="page-heading">
-          <div><h2>Master Data</h2><p>Press Enter or click + to add items; manage branches, models, variants, colors, parts, and invoice settings</p></div>
+          <div><h2>Master Data</h2><p>Press Enter or click + to add items; edit or remove branches, models, variants, colors, parts, and invoice settings</p></div>
         </div>
         <div class="master-grid">
           <div class="panel">
