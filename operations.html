@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mayuran Automobiles Ops — Service &amp; Spare Sales</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .auth-user-pill { font-size: 13px; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,0.14); color: inherit; }
+    .logout-group { display: inline-flex; align-items: center; gap: 6px; }
+    .icon-btn { display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 9px; border-radius: 7px; border: 1px solid #d0d5dd; background: #fff; color: #344054; cursor: pointer; font-size: 12px; font-weight: 600; line-height: 1; }
+    .icon-btn:hover { background: #f2f4f7; border-color: #98a2b3; }
+    .icon-btn.danger:hover { background: #fef3f2; border-color: #fecdca; color: #b42318; }
+    .icon-btn.confirm-logout { background: #b42318; border-color: #b42318; color: #fff; }
+    .icon-btn.confirm-logout:hover { background: #912018; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: start; }
+    .form-grid > label, .form-grid-2 > label { display: flex; flex-direction: column; gap: 5px; }
+    .parts-checklist { border: 1px solid #d0d5dd; border-radius: 8px; padding: 10px 12px; background: #fff; max-height: 240px; overflow-y: auto; }
+    .part-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #f2f4f7; }
+    .part-row:last-child { border-bottom: none; }
+    .part-row label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 500; cursor: pointer; flex: 1; }
+    .part-row input[type="number"] { width: 110px; padding: 5px 8px; }
+    .warn-text { color: #b42318; font-size: 12px; margin-top: 2px; display: none; }
+    .inline-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .plus-btn { padding: 7px 12px; font-weight: 700; line-height: 1; cursor: pointer; }
+    .customer-filter-banner { display: none; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: #eff8ff; border: 1px solid #b2ddff; border-radius: 8px; margin-bottom: 14px; font-size: 13px; color: #175cd3; flex-wrap: wrap; }
+    .sub-tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .sub-tab { padding: 7px 14px; border-radius: 8px; border: 1px solid #d0d5dd; background: #fff; color: #344054; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .sub-tab.active { background: #155eef; border-color: #155eef; color: #fff; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .badge-ok { background: #ecfdf3; color: #067647; }
+    .badge-upcoming { background: #eff8ff; color: #175cd3; }
+
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.45); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
+    .modal-content { background: #fff; padding: 24px; border-radius: 10px; width: 95%; max-width: 760px; max-height: 88vh; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.18); }
+    .invoice-box { border: 1px solid #1d2939; border-radius: 6px; padding: 20px; background: #fff; color: #101828; }
+    .invoice-banner { text-align: center; border-bottom: 2px solid #101828; padding-bottom: 10px; margin-bottom: 12px; }
+    .invoice-banner h2 { margin: 0; font-size: 20px; letter-spacing: 0.4px; text-transform: uppercase; }
+    .invoice-banner .inv-sub { font-size: 13px; font-weight: 600; color: #344054; margin-top: 2px; }
+    .invoice-banner .inv-meta { font-size: 12px; color: #475467; margin-top: 4px; }
+    .invoice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border-bottom: 1px solid #d0d5dd; padding-bottom: 12px; margin-bottom: 14px; font-size: 13px; }
+    .invoice-grid div { line-height: 1.55; }
+    .invoice-total { text-align: right; margin-top: 12px; font-size: 16px; font-weight: 700; }
+    .invoice-next-box { margin-top: 12px; padding: 8px 12px; background: #f9fafb; border: 1px solid #d0d5dd; border-radius: 6px; font-size: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .invoice-signs { display: flex; justify-content: space-between; margin-top: 34px; padding-top: 8px; font-size: 12px; font-weight: 600; }
+    .invoice-signs span { border-top: 1px solid #667085; padding-top: 4px; min-width: 170px; text-align: center; }
+
+    @media print {
+      @page { size: A4 portrait; margin: 10mm; }
+      html, body { width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+      body * { visibility: hidden; }
+      body.printing-invoice #invoiceModal,
+      body.printing-invoice #invoiceModal * { visibility: visible; }
+      body.printing-invoice #invoiceModal { position: fixed !important; inset: 0 !important; width: 100% !important; height: auto !important; background: #fff !important; display: block !important; padding: 0 !important; margin: 0 !important; }
+      body.printing-invoice .modal-content { width: 100% !important; max-width: 100% !important; max-height: none !important; overflow: visible !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; page-break-inside: avoid; break-inside: avoid; }
+      body.printing-invoice .invoice-box { width: 100% !important; max-width: 100% !important; padding: 12px 14px !important; font-size: 12px !important; page-break-inside: avoid; break-inside: avoid; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body data-page-file="operations.html">
+  <header class="topbar no-print">
+    <div>
+      <h1>Mayuran Automobiles Ops</h1>
+      <p>Service history, paid/general/first services &amp; counter spare sales</p>
+    </div>
+    <div class="topbar-right">
+      <span id="auth-status" class="auth-user-pill">Checking session...</span>
+      <div id="logout-controls" class="logout-group" style="display: none;">
+        <button id="logout-btn" type="button" class="icon-btn danger" title="Logout" aria-label="Logout">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+        </button>
+        <button id="confirm-logout-btn" type="button" class="icon-btn confirm-logout" style="display: none;">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="app-section" style="display: none;">
+    <nav class="tabs no-print" aria-label="Main navigation">
+      <button class="tab" data-page="dashboard">Dashboard</button>
+      <button class="tab" data-page="customers">Customer database</button>
+      <button class="tab" data-page="services">Service tracking</button>
+      <button class="tab active" data-page="history">Service &amp; spares</button>
+      <button class="tab" data-page="masters">Master data</button>
+      <button class="tab" data-page="import">Import / Export</button>
+    </nav>
+
+    <main>
+      <!-- SERVICE HISTORY & SPARE SALES HUB -->
+      <section id="history" class="page active">
+        <div class="page-heading">
+          <div>
+            <h2>Service History, Spare Sales &amp; Invoices</h2>
+            <p>Track First Service, General Service, Paid Service, and counter spare sales for customers or walk-in buyers</p>
+          </div>
+          <div class="inline-actions">
+            <button type="button" class="secondary" id="openSpareSaleBtn">+ Record spare sale</button>
+            <button type="button" class="primary" id="openNewServiceFromHistory">+ Add service record</button>
+          </div>
+        </div>
+
+        <div class="sub-tabs no-print">
+          <button type="button" class="sub-tab active" id="tabServiceHistoryView" onclick="switchOperationsSubView('service-history')">Service History</button>
+          <button type="button" class="sub-tab" id="tabSpareSalesView" onclick="switchOperationsSubView('spare-sales')">Spare Sales (Customers &amp; Walk-In)</button>
+        </div>
+
+        <!-- SERVICE HISTORY SUB-PANEL -->
+        <div id="serviceHistoryPanel">
+          <div id="customerFilterBanner" class="customer-filter-banner">
+            <span id="customerFilterLabel">Showing service data for selected customer</span>
+            <button type="button" class="secondary" style="padding:5px 10px; font-size:12px;" onclick="clearHistoryCustomerFilter()">Show All Customers</button>
+          </div>
+          <div class="filters">
+            <select id="historyCustomerSelect"><option value="">Select customer (one user)</option></select>
+            <input id="historySearch" placeholder="Search reg no, service type, or parts">
+            <select id="historyTypeFilter">
+              <option value="all">All Service Types</option>
+              <option value="First Service">First Service</option>
+              <option value="General Service">General Service</option>
+              <option value="Paid Service">Paid Service</option>
+            </select>
+          </div>
+          <div class="panel table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Customer</th><th>Vehicle</th><th>Type</th><th>Parts &amp; Amounts</th><th>Labour</th><th>Total</th><th>Next Due</th><th>Actions</th></tr></thead>
+              <tbody id="historyRows"></tbody>
+            </table>
+            <p id="historyEmpty" class="empty">Select a customer or add a service record to view service history.</p>
+          </div>
+        </div>
+
+        <!-- SPARE SALES SUB-PANEL -->
+        <div id="spareSalesPanel" style="display: none;">
+          <div class="filters">
+            <input id="spareSaleSearch" placeholder="Search buyer name, walk-in, mobile, or part">
+            <select id="spareBuyerFilter">
+              <option value="all">All Spare Buyers</option>
+              <option value="existing">Existing Customers</option>
+              <option value="walkin">Walk-In / Non-Customer</option>
+            </select>
+          </div>
+          <div class="panel table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Buyer Type</th><th>Name &amp; Contact</th><th>Vehicle / Notes</th><th>Spares &amp; Amounts</th><th>Total</th><th>Actions</th></tr></thead>
+              <tbody id="spareSaleRows"></tbody>
+            </table>
+            <p id="spareSaleEmpty" class="empty">No spare sales recorded yet.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ADD / EDIT SERVICE FORM PAGE -->
+      <section id="add-service" class="page">
+        <div class="page-heading">
+          <div>
+            <h2 id="svcFormTitle">Record Service</h2>
+            <p>First Service (free milestone), General Service (includes broken-part spare &amp; fitting), or Paid Service (regular service history)</p>
+          </div>
+          <button type="button" class="secondary" style="padding: 8px 12px; font-size: 13px;" onclick="showPage('history')">← Back to Service &amp; Spares</button>
+        </div>
+        <form id="serviceForm" class="panel form-panel">
+          <input type="hidden" id="svcEditId">
+          <input type="hidden" id="svcReg">
+          <input type="hidden" id="svcIndex">
+
+          <div class="form-grid-2" style="margin-bottom: 12px;">
+            <label>Customer *
+              <select id="svcCustomerSelect" required></select>
+            </label>
+            <label>Vehicle *
+              <select id="svcVehicleSelect" required></select>
+            </label>
+          </div>
+          <h3 id="svcVehicleTitle" style="color:#155eef; margin-bottom: 8px;">Select a customer &amp; vehicle</h3>
+          <div id="svcVehicleMeta" class="hint" style="margin: 0 0 12px;"></div>
+
+          <div class="form-grid">
+            <label>Service Date *<input type="date" id="svcDate" required></label>
+            <label>Service Type *
+              <select id="svcType" required>
+                <option value="First Service">First Service</option>
+                <option value="General Service">General Service</option>
+                <option value="Paid Service">Paid Service</option>
+              </select>
+            </label>
+            <label>Odometer Reading (km)<input type="number" min="0" id="svcOdo" placeholder="Optional km reading"></label>
+            <label>Labour Charges (₹)<input type="number" min="0" step="0.01" id="svcLabour" value="0"></label>
+            <label>Next Service Interval (Months)
+              <select id="svcIntervalDropdown">
+                <option value="3" selected>3 Months (Default)</option>
+                <option value="1">1 Month</option>
+                <option value="6">6 Months</option>
+                <option value="9">9 Months</option>
+                <option value="12">12 Months</option>
+              </select>
+            </label>
+          </div>
+
+          <div style="margin-top: 16px;">
+            <div class="section-line" style="margin-bottom: 8px;">
+              <h3 style="margin:0;">Parts Replaced (Multi-select) &amp; Amount</h3>
+              <button type="button" class="secondary plus-btn" id="toggleAddPartBox" title="Add new part">+</button>
+            </div>
+            <div id="addPartBox" style="display:none; margin-bottom:10px; padding:10px; border:1px solid #d0d5dd; border-radius:6px; background:#f9fafb;">
+              <div class="form-grid-2" style="align-items:end;">
+                <label>New Part Name *<input type="text" id="newPartName" placeholder="e.g. Brake lever"></label>
+                <label>Default Amount (₹)<input type="number" min="0" step="0.01" id="newPartPrice" value="0"></label>
+              </div>
+              <div class="inline-actions" style="margin-top:8px;">
+                <button type="button" class="primary" id="saveNewPartBtn" style="padding:6px 12px; font-size:12px;">Add Part</button>
+                <button type="button" class="secondary" id="cancelNewPartBtn" style="padding:6px 10px; font-size:12px;">Cancel</button>
+              </div>
+              <div id="warn-duplicatePart" class="warn-text">Warning: This part already exists in the parts list!</div>
+            </div>
+
+            <div style="margin-bottom: 8px;">
+              <input type="text" id="partSearchInput" placeholder="Search part name to filter list..." style="width:100%;">
+            </div>
+
+            <div id="partsChecklist" class="parts-checklist"></div>
+
+            <div class="form-grid-2" style="margin-top: 12px;">
+              <label>Total Parts Amount (₹)
+                <input type="number" min="0" step="0.01" id="svcPartsTotal" readonly style="background:#f9fafb; font-weight:600;">
+              </label>
+              <label>Total Service Bill (₹)
+                <input type="number" min="0" step="0.01" id="svcGrandTotal" readonly style="background:#f9fafb; font-weight:700;">
+              </label>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="primary">Save Service</button>
+            <button type="button" class="secondary" onclick="showPage('history')">Cancel</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- SPARE SALE FORM PAGE (EXISTING CUSTOMER OR WALK-IN NON-CUSTOMER) -->
+      <section id="add-spare-sale" class="page">
+        <div class="page-heading">
+          <div>
+            <h2 id="spareFormTitle">Record Spare Sale</h2>
+            <p>Sell spares over the counter to existing customers or walk-in buyers without adding walk-ins to the customer database</p>
+          </div>
+          <button type="button" class="secondary" style="padding: 8px 12px; font-size: 13px;" onclick="showPage('history')">← Back to Service &amp; Spares</button>
+        </div>
+        <form id="spareSaleForm" class="panel form-panel">
+          <input type="hidden" id="spareEditId">
+          <div class="form-grid">
+            <label>Sale Date *
+              <input type="date" id="spareDate" required>
+            </label>
+            <label>Buyer Category *
+              <select id="spareBuyerType" required>
+                <option value="existing">Existing Customer</option>
+                <option value="walkin">Walk-In / Non-Customer</option>
+              </select>
+            </label>
+            <div id="existingCustomerSpareFields" style="display:flex; flex-direction:column; gap:5px;">
+              <label for="spareCustomerSelect">Existing Customer *</label>
+              <select id="spareCustomerSelect"></select>
+            </div>
+            <div id="walkInSpareFields" style="display:none; flex-direction:column; gap:5px;">
+              <label for="spareWalkInName">Buyer Name (Optional)</label>
+              <input type="text" id="spareWalkInName" placeholder="Optional name (defaults to Walk-In Buyer)">
+            </div>
+            <label>Mobile / Contact (Optional)
+              <input type="text" id="spareContact" placeholder="Optional mobile number">
+            </label>
+            <label>Vehicle / Note (Optional)
+              <input type="text" id="spareNote" placeholder="Optional vehicle reg/model or note">
+            </label>
+          </div>
+
+          <div style="margin-top: 16px;">
+            <div class="section-line" style="margin-bottom: 8px;">
+              <h3 style="margin:0;">Select Spares &amp; Amounts</h3>
+            </div>
+            <div style="margin-bottom: 8px;">
+              <input type="text" id="sparePartSearchInput" placeholder="Search spare part..." style="width:100%;">
+            </div>
+            <div id="sparePartsChecklist" class="parts-checklist"></div>
+            <div class="form-grid-2" style="margin-top: 12px;">
+              <label>Total Spare Bill (₹)
+                <input type="number" min="0" step="0.01" id="spareTotalAmount" readonly style="background:#f9fafb; font-weight:700;">
+              </label>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="primary">Save Spare Sale</button>
+            <button type="button" class="secondary" onclick="showPage('history')">Cancel</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- INVOICE MODAL (SUPPORTS SERVICE & SPARE SALE) -->
+      <div id="invoiceModal" class="modal-overlay">
+        <div class="modal-content">
+          <div class="section-line no-print">
+            <h3 style="margin:0; color:#155eef;">Invoice</h3>
+            <div class="inline-actions">
+              <button type="button" class="primary" style="padding:5px 12px; font-size:13px;" onclick="printInvoice()">Print Invoice</button>
+              <button type="button" class="secondary" style="padding:5px 10px; font-size:13px;" onclick="closeInvoiceModal()">Close</button>
+            </div>
+          </div>
+          <div id="invoiceBody" class="invoice-box" style="margin-top:12px;"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <footer class="no-print">Data is saved securely for Mayuran Automobiles.</footer>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
