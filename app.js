@@ -128,7 +128,9 @@ function normalizeMasters(m) {
 
 function normalizeDatabasePayload(parsed) {
   const src = parsed && typeof parsed === "object" ? parsed : {};
-  const customers = Array.isArray(src.customers) ? src.customers : [];
+  const customers = Array.isArray(src.customers) ? src.customers.map(c => ({ ...c, vehicles: Array.isArray(c?.vehicles) ? [...c.vehicles] : [] })) : [];
+  const services = Array.isArray(src.services) ? [...src.services] : [];
+  const spareSales = Array.isArray(src.spareSales) ? [...src.spareSales] : [];
   const masters = normalizeMasters(src.masters);
   const seenCustomerIds = new Set();
 
@@ -162,7 +164,8 @@ function normalizeDatabasePayload(parsed) {
 
   return {
     customers,
-    services: Array.isArray(src.services) ? src.services : [],
+    services,
+    spareSales,
     masters
   };
 }
@@ -171,6 +174,7 @@ function createEmptyState() {
   return {
     customers: [],
     services: [],
+    spareSales: [],
     masters: normalizeMasters(DEFAULT_MASTERS)
   };
 }
@@ -182,6 +186,109 @@ let selectedHistoryCustomerId = "";
 let selectedHistoryVehicleId = "";
 let editingMasterPartIndex = null;
 let uidCounter = 0;
+
+// --- CENTERED IN-APP MODAL POP-UP (ALERT & CONFIRM) ---
+function ensureCenterModal() {
+  let overlay = document.getElementById("centerDialogOverlay");
+  if (overlay) return overlay;
+
+  overlay = document.createElement("div");
+  overlay.id = "centerDialogOverlay";
+  overlay.className = "center-dialog-overlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.innerHTML = `
+    <div class="center-dialog-card">
+      <h3 id="centerDialogTitle" class="center-dialog-title">Notice</h3>
+      <p id="centerDialogMessage" class="center-dialog-message"></p>
+      <div class="center-dialog-actions">
+        <button type="button" id="centerDialogCancelBtn" class="secondary" style="padding:7px 14px; font-size:13px;">Cancel</button>
+        <button type="button" id="centerDialogOkBtn" class="primary" style="padding:7px 14px; font-size:13px;">OK</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  return overlay;
+}
+
+function showCenterAlert(message, title = "Notice") {
+  return new Promise(resolve => {
+    const overlay = ensureCenterModal();
+    const titleEl = document.getElementById("centerDialogTitle");
+    const msgEl = document.getElementById("centerDialogMessage");
+    const cancelBtn = document.getElementById("centerDialogCancelBtn");
+    const okBtn = document.getElementById("centerDialogOkBtn");
+
+    titleEl.textContent = title;
+    msgEl.textContent = String(message ?? "");
+    cancelBtn.style.display = "none";
+    okBtn.textContent = "OK";
+    overlay.classList.add("open");
+    okBtn.focus();
+
+    const cleanup = () => {
+      overlay.classList.remove("open");
+      okBtn.removeEventListener("click", onOk);
+      overlay.removeEventListener("click", onBackdrop);
+      document.removeEventListener("keydown", onKey);
+      resolve();
+    };
+    const onOk = () => cleanup();
+    const onBackdrop = e => { if (e.target === overlay) cleanup(); };
+    const onKey = e => {
+      if (e.key === "Escape" || e.key === "Enter") {
+        e.preventDefault();
+        cleanup();
+      }
+    };
+
+    okBtn.addEventListener("click", onOk);
+    overlay.addEventListener("click", onBackdrop);
+    document.addEventListener("keydown", onKey);
+  });
+}
+
+function showCenterConfirm(message, title = "Confirm Action", dangerOk = false) {
+  return new Promise(resolve => {
+    const overlay = ensureCenterModal();
+    const titleEl = document.getElementById("centerDialogTitle");
+    const msgEl = document.getElementById("centerDialogMessage");
+    const cancelBtn = document.getElementById("centerDialogCancelBtn");
+    const okBtn = document.getElementById("centerDialogOkBtn");
+
+    titleEl.textContent = title;
+    msgEl.textContent = String(message ?? "");
+    cancelBtn.style.display = "inline-flex";
+    okBtn.textContent = "OK";
+    okBtn.className = dangerOk ? "btn-delete-red" : "primary";
+    overlay.classList.add("open");
+    cancelBtn.focus();
+
+    const finish = result => {
+      overlay.classList.remove("open");
+      okBtn.className = "primary";
+      okBtn.removeEventListener("click", onOk);
+      cancelBtn.removeEventListener("click", onCancel);
+      overlay.removeEventListener("click", onBackdrop);
+      document.removeEventListener("keydown", onKey);
+      resolve(result);
+    };
+    const onOk = () => finish(true);
+    const onCancel = () => finish(false);
+    const onBackdrop = e => { if (e.target === overlay) finish(false); };
+    const onKey = e => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        finish(false);
+      }
+    };
+
+    okBtn.addEventListener("click", onOk);
+    cancelBtn.addEventListener("click", onCancel);
+    overlay.addEventListener("click", onBackdrop);
+    document.addEventListener("keydown", onKey);
+  });
+}
 
 function getDatabaseDocRef() {
   return doc(db, FIRESTORE_COLLECTION, FIRESTORE_DOC_ID);
@@ -200,7 +307,7 @@ async function loadFromFirebase() {
 
 async function saveToFirebase() {
   if (!auth.currentUser) {
-    alert("Please log in first to save changes to Firebase.");
+    await showCenterAlert("Please log in first to save changes to Firebase.", "Authentication Required");
     return false;
   }
   try {
@@ -213,7 +320,7 @@ async function saveToFirebase() {
     return true;
   } catch (e) {
     console.error("Error saving state to Firebase:", e);
-    alert("Could not save data to Firebase: " + e.message);
+    await showCenterAlert("Could not save data to Firebase: " + e.message, "Save Error");
     return false;
   }
 }
@@ -253,9 +360,53 @@ async function logoutUser() {
   try {
     await signOut(auth);
   } catch (error) {
-    alert("Logout failed: " + error.message);
+    await showCenterAlert("Logout failed: " + error.message, "Logout Error");
   }
 }
+
+function getRequestedInitialPage() {
+  const currentFile = document.body?.dataset?.pageFile || "";
+  const params = new URLSearchParams(window.location.search || "");
+  const queryPage = (params.get("page") || "").trim();
+  const hashPage = (window.location.hash || "").replace(/^#/, "").trim();
+  const requested = queryPage || hashPage;
+
+  if (currentFile === "index.html") {
+    const validIndexPages = ["dashboard", "customers", "add", "services"];
+    return validIndexPages.includes(requested) ? requested : "dashboard";
+  }
+  if (currentFile === "operations.html") {
+    const validOpsPages = ["history", "add-service", "add-spare-sale"];
+    return validOpsPages.includes(requested) ? requested : "history";
+  }
+  if (currentFile === "admin.html") {
+    const validAdminPages = ["masters", "import"];
+    return validAdminPages.includes(requested) ? requested : "masters";
+  }
+  return "dashboard";
+}
+
+function syncActiveTabHighlight(activePageId = "") {
+  const currentFile = document.body?.dataset?.pageFile || "";
+  const activeSection = document.querySelector(".page.active");
+  const currentPageId = activePageId || activeSection?.id || getRequestedInitialPage();
+
+  let navKey = "";
+  if (currentFile === "admin.html") {
+    navKey = currentPageId === "import" ? "import" : "masters";
+  } else if (currentFile === "operations.html") {
+    navKey = "history";
+  } else {
+    navKey = currentPageId === "add" ? "customers" : (currentPageId === "services" ? "services" : (currentPageId === "customers" ? "customers" : "dashboard"));
+  }
+
+  document.querySelectorAll("nav.tabs .tab").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.page === navKey);
+  });
+}
+
+// Highlight tab immediately on load
+syncActiveTabHighlight(getRequestedInitialPage());
 
 onAuthStateChanged(auth, async (user) => {
   if (user) {
@@ -273,11 +424,15 @@ onAuthStateChanged(auth, async (user) => {
       if (document.getElementById("customerForm")) resetCustomerForm();
       const svcDateEl = document.getElementById("svcDate");
       if (svcDateEl) svcDateEl.value = todayIso();
+
+      const targetPage = getRequestedInitialPage();
+      document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === targetPage));
+      syncActiveTabHighlight(targetPage);
       renderAll();
     } catch (error) {
       console.error("Error loading data from Firebase:", error);
       if (authStatus) authStatus.textContent = "Signed in as: " + user.email + " (Firebase read error)";
-      alert("Failed to load data from Firebase: " + error.message);
+      await showCenterAlert("Failed to load data from Firebase: " + error.message, "Load Error");
     }
   } else {
     state = createEmptyState();
@@ -458,34 +613,31 @@ function esc(str) {
 
 function showPage(pageId) {
   const currentFile = document.body?.dataset?.pageFile || "";
-  if (currentFile === "index.html" && (pageId === "history" || pageId === "add-service")) {
-    window.location.href = "operations.html";
+  if (currentFile === "index.html" && (pageId === "history" || pageId === "add-service" || pageId === "add-spare-sale")) {
+    window.location.href = `operations.html?page=${encodeURIComponent(pageId)}`;
     return;
   }
   if (currentFile === "index.html" && (pageId === "masters" || pageId === "import")) {
-    window.location.href = "admin.html";
+    window.location.href = `admin.html?page=${encodeURIComponent(pageId)}`;
     return;
   }
   if ((currentFile === "operations.html" || currentFile === "admin.html") &&
       ["dashboard", "customers", "add", "services"].includes(pageId)) {
-    window.location.href = "index.html";
+    window.location.href = `index.html?page=${encodeURIComponent(pageId)}`;
     return;
   }
   if (currentFile === "operations.html" && (pageId === "masters" || pageId === "import")) {
-    window.location.href = "admin.html";
+    window.location.href = `admin.html?page=${encodeURIComponent(pageId)}`;
     return;
   }
-  if (currentFile === "admin.html" && (pageId === "history" || pageId === "add-service")) {
-    window.location.href = "operations.html";
+  if (currentFile === "admin.html" && (pageId === "history" || pageId === "add-service" || pageId === "add-spare-sale")) {
+    window.location.href = `operations.html?page=${encodeURIComponent(pageId)}`;
     return;
   }
 
   try {
     document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.id === pageId));
-    const navTabId = pageId === "add" ? "customers" : (pageId === "add-service" ? "history" : pageId);
-    document.querySelectorAll("nav.tabs .tab").forEach(btn => {
-      btn.classList.toggle("active", btn.dataset.page === navTabId);
-    });
+    syncActiveTabHighlight(pageId);
   } catch (e) {
     console.error("Error switching page:", e);
   }
@@ -566,6 +718,12 @@ function getMasterUsageSummary(group, label) {
       if ((s.partsList || []).some(p => String(p.name || "").trim().toLowerCase() === target)) {
         serviceCount++;
         if (s.customerId) customerIds.add(s.customerId);
+      }
+    });
+    (state.spareSales || []).forEach(sale => {
+      if ((sale.partsList || []).some(p => String(p.name || "").trim().toLowerCase() === target)) {
+        serviceCount++;
+        if (sale.customerId) customerIds.add(sale.customerId);
       }
     });
     return { customerCount: customerIds.size, vehicleCount: 0, serviceCount };
@@ -696,7 +854,7 @@ document.getElementById("saveInvoiceSettingsBtn")?.addEventListener("click", asy
     if (bName) branchContacts[bName] = inp.value.trim();
   });
 
-  state.masters.invoiceSettings = normalizeInvoiceSettings({
+  const nextInv = normalizeInvoiceSettings({
     shopName: document.getElementById("invShopName").value,
     subtitle: document.getElementById("invSubtitle").value,
     contact: document.getElementById("invContact").value,
@@ -707,7 +865,13 @@ document.getElementById("saveInvoiceSettingsBtn")?.addEventListener("click", asy
     authSignLabel: document.getElementById("invAuthSignLabel").value,
     footerNote: document.getElementById("invFooterNote").value
   });
-  if (!(await saveToFirebase())) return;
+
+  const prevInv = state.masters.invoiceSettings;
+  state.masters.invoiceSettings = nextInv;
+  if (!(await saveToFirebase())) {
+    state.masters.invoiceSettings = prevInv;
+    return;
+  }
   const msg = document.getElementById("invSettingsSavedMsg");
   if (msg) {
     msg.style.display = "inline";
@@ -745,14 +909,19 @@ async function saveEditPart(index) {
   }
 
   if (warn) warn.style.display = "none";
+  const prevPart = state.masters.parts[index];
   state.masters.parts[index] = { name: newName, price: isNaN(newPrice) ? 0 : newPrice };
+  if (!(await saveToFirebase())) {
+    state.masters.parts[index] = prevPart;
+    return;
+  }
   editingMasterPartIndex = null;
-  await saveToFirebase();
   renderMastersTab();
 }
 
 async function removeMasterItem(group, index) {
-  const item = state.masters[group][index];
+  const item = state.masters[group]?.[index];
+  if (!item) return;
   const label = typeof item === "string" ? item : (item?.name || "item");
   const usage = getMasterUsageSummary(group, label);
 
@@ -763,23 +932,36 @@ async function removeMasterItem(group, index) {
     const typeLabel = group === "models" ? "model" : (group === "variants" ? "variant" : "color");
     usageNote = `\n\nIn Use Alert: ${usage.customerCount} customer(s) (${usage.vehicleCount} vehicle(s)) currently use the ${typeLabel} "${label}".`;
   } else if (group === "parts" && usage.serviceCount > 0) {
-    usageNote = `\n\nIn Use Alert: "${label}" is recorded in ${usage.serviceCount} service record(s) across ${usage.customerCount} customer(s).`;
+    usageNote = `\n\nIn Use Alert: "${label}" is recorded in ${usage.serviceCount} service/spare record(s) across ${usage.customerCount} customer(s).`;
   }
 
   const baseWarning = group === "parts"
-    ? `Warning: Are you sure you want to remove part "${label}" from Master Data?`
-    : `Warning: Are you sure you want to remove "${label}" from ${group}?`;
+    ? `Are you sure you want to remove part "${label}" from Master Data?`
+    : `Are you sure you want to remove "${label}" from ${group}?`;
 
-  if (!confirm(baseWarning + usageNote)) return;
-
-  if (group === "parts" && editingMasterPartIndex === index) {
-    editingMasterPartIndex = null;
+  const confirmed = await showCenterConfirm(baseWarning + usageNote, "Confirm Removal", true);
+  if (!confirmed) {
+    renderMastersTab();
+    return;
   }
+
+  // Build candidate state first; only mutate live state after saveToFirebase() succeeds
+  const snapshotMasters = JSON.parse(JSON.stringify(state.masters));
   state.masters[group].splice(index, 1);
   if (group === "branches" && state.masters.invoiceSettings?.branchContacts) {
     delete state.masters.invoiceSettings.branchContacts[label];
   }
-  await saveToFirebase();
+
+  const saved = await saveToFirebase();
+  if (!saved) {
+    state.masters = snapshotMasters;
+    renderMastersTab();
+    return;
+  }
+
+  if (group === "parts" && editingMasterPartIndex === index) {
+    editingMasterPartIndex = null;
+  }
   syncBranchDropdowns();
   renderMastersTab();
 }
@@ -796,9 +978,13 @@ async function addMasterStringItem(group, inputId, warnId) {
     return;
   }
   if (warn) warn.style.display = "none";
+  const snapshotMasters = JSON.parse(JSON.stringify(state.masters));
   addUniqueMasterString(group, formatted);
+  if (!(await saveToFirebase())) {
+    state.masters = snapshotMasters;
+    return;
+  }
   input.value = "";
-  await saveToFirebase();
   syncBranchDropdowns();
   renderMastersTab();
 }
@@ -857,10 +1043,14 @@ async function handleAddMasterPart() {
     return;
   }
   if (warn) warn.style.display = "none";
+  const snapshotMasters = JSON.parse(JSON.stringify(state.masters));
   state.masters.parts.push({ name, price: Number(priceInput.value || 0) });
+  if (!(await saveToFirebase())) {
+    state.masters = snapshotMasters;
+    return;
+  }
   nameInput.value = "";
   priceInput.value = "";
-  await saveToFirebase();
   renderMastersTab();
 }
 
@@ -894,8 +1084,12 @@ async function saveQuickBranch() {
     return;
   }
   if (warn) warn.style.display = "none";
+  const snapshotMasters = JSON.parse(JSON.stringify(state.masters));
   const savedBranch = addUniqueMasterString("branches", formatted);
-  await saveToFirebase();
+  if (!(await saveToFirebase())) {
+    state.masters = snapshotMasters;
+    return;
+  }
   syncBranchDropdowns();
   renderMastersTab();
   document.getElementById("branch").value = savedBranch;
@@ -943,11 +1137,11 @@ function createVehicleBlock(data = {}) {
       <label>Charger Number<input class="v-chargerNo" value="${esc(data.chargerNo || "")}" placeholder="Charger serial no."></label>
     </div>
   `;
-  div.querySelector(".remove-vehicle").addEventListener("click", () => {
+  div.querySelector(".remove-vehicle").addEventListener("click", async () => {
     if (document.querySelectorAll("#vehicleList .vehicle-card").length > 1) {
       div.remove();
     } else {
-      alert("At least one vehicle is required.");
+      await showCenterAlert("At least one vehicle is required.", "Vehicle Required");
     }
   });
   return div;
@@ -1035,13 +1229,17 @@ document.getElementById("customerForm")?.addEventListener("submit", async e => {
     vehicles
   };
 
+  const prevCustomers = JSON.parse(JSON.stringify(state.customers));
   if (editingId) {
     state.customers = state.customers.map(c => c.id === editingId ? record : c);
   } else {
     state.customers.unshift(record);
   }
 
-  if (!(await saveToFirebase())) return;
+  if (!(await saveToFirebase())) {
+    state.customers = prevCustomers;
+    return;
+  }
   resetCustomerForm();
   showPage("customers");
 });
@@ -1066,14 +1264,24 @@ function editCustomer(cusId) {
 }
 
 async function deleteCustomer(cusId) {
-  if (!confirm("Delete this customer and all their vehicle & service records?")) return;
+  const confirmed = await showCenterConfirm("Delete this customer and all their vehicle & service records?", "Delete Customer", true);
+  if (!confirmed) return;
+
+  const prevCustomers = JSON.parse(JSON.stringify(state.customers));
+  const prevServices = JSON.parse(JSON.stringify(state.services));
   state.customers = state.customers.filter(c => c.id !== cusId);
   state.services = state.services.filter(s => s.customerId !== cusId);
+
+  if (!(await saveToFirebase())) {
+    state.customers = prevCustomers;
+    state.services = prevServices;
+    return;
+  }
+
   if (selectedHistoryCustomerId === cusId) {
     selectedHistoryCustomerId = "";
     selectedHistoryVehicleId = "";
   }
-  await saveToFirebase();
   renderAll();
 }
 
@@ -1189,10 +1397,14 @@ async function saveNewInlinePart() {
     document.getElementById("warn-duplicatePart").style.display = "block";
     return;
   }
+  const snapshotMasters = JSON.parse(JSON.stringify(state.masters));
   const currentSelected = getSelectedPartsFromForm();
   state.masters.parts.push({ name, price });
   currentSelected.push({ name, amount: price });
-  await saveToFirebase();
+  if (!(await saveToFirebase())) {
+    state.masters = snapshotMasters;
+    return;
+  }
   renderMastersTab();
   renderPartsChecklist(currentSelected);
   document.getElementById("newPartName").value = "";
@@ -1298,9 +1510,9 @@ document.getElementById("svcVehicleSelect")?.addEventListener("change", e => {
   populateServiceVehicleDropdown(cusId, e.target.value, 0, isNewRecord);
 });
 
-function openNewServiceForm(cusId = "", vIndex = 0, editSvcId = "") {
+async function openNewServiceForm(cusId = "", vIndex = 0, editSvcId = "") {
   if (!state.customers.length) {
-    alert("Please add a customer with a vehicle first.");
+    await showCenterAlert("Please add a customer with a vehicle first.", "No Customers Found");
     showPage("add");
     return;
   }
@@ -1364,7 +1576,7 @@ document.getElementById("serviceForm")?.addEventListener("submit", async e => {
   const cusId = document.getElementById("svcCustomerSelect").value;
   const vehicleId = document.getElementById("svcVehicleSelect").value;
   if (!cusId || !vehicleId) {
-    alert("Please select both a customer and a vehicle.");
+    await showCenterAlert("Please select both a customer and a vehicle.", "Selection Required");
     return;
   }
 
@@ -1401,6 +1613,9 @@ document.getElementById("serviceForm")?.addEventListener("submit", async e => {
     createdAt: editId ? (state.services.find(s => s.id === editId)?.createdAt || Date.now()) : Date.now()
   };
 
+  const prevServices = JSON.parse(JSON.stringify(state.services));
+  const prevCustomers = JSON.parse(JSON.stringify(state.customers));
+
   if (editId) {
     state.services = state.services.map(s => s.id === editId ? payload : s);
   } else {
@@ -1412,16 +1627,215 @@ document.getElementById("serviceForm")?.addEventListener("submit", async e => {
     if (!editId) v.callStatus = "Booked";
   }
 
-  if (!(await saveToFirebase())) return;
+  if (!(await saveToFirebase())) {
+    state.services = prevServices;
+    state.customers = prevCustomers;
+    return;
+  }
   selectedHistoryCustomerId = cusId;
   selectedHistoryVehicleId = "";
   showPage("history");
 });
 
 async function deleteServiceRecord(svcId) {
-  if (!confirm("Delete this service record?")) return;
+  const confirmed = await showCenterConfirm("Delete this service record?", "Delete Service Record", true);
+  if (!confirmed) return;
+  const prevServices = JSON.parse(JSON.stringify(state.services));
   state.services = state.services.filter(s => s.id !== svcId);
-  await saveToFirebase();
+  if (!(await saveToFirebase())) {
+    state.services = prevServices;
+    return;
+  }
+  renderAll();
+}
+
+// --- SPARE SALES WORKFLOW ---
+function switchOperationsSubView(viewName) {
+  const isSales = viewName === "spare-sales";
+  const histPanel = document.getElementById("serviceHistoryPanel");
+  const salesPanel = document.getElementById("spareSalesPanel");
+  const histTab = document.getElementById("tabServiceHistoryView");
+  const salesTab = document.getElementById("tabSpareSalesView");
+  if (histPanel) histPanel.style.display = isSales ? "none" : "block";
+  if (salesPanel) salesPanel.style.display = isSales ? "block" : "none";
+  if (histTab) histTab.classList.toggle("active", !isSales);
+  if (salesTab) salesTab.classList.toggle("active", isSales);
+}
+
+function renderSparePartsChecklist(selectedParts = []) {
+  const container = document.getElementById("sparePartsChecklist");
+  if (!container) return;
+  const selMap = new Map(selectedParts.map(p => [p.name.toLowerCase(), Number(p.amount ?? 0)]));
+  container.innerHTML = state.masters.parts.map(part => {
+    const checked = selMap.has(part.name.toLowerCase());
+    const amt = checked ? selMap.get(part.name.toLowerCase()) : Number(part.price || 0);
+    return `
+      <div class="part-row" data-part-name="${esc(part.name)}">
+        <label>
+          <input type="checkbox" class="spare-part-check" data-part-name="${esc(part.name)}" data-default-price="${Number(part.price || 0)}" ${checked ? "checked" : ""}>
+          <span>${esc(part.name)}</span>
+        </label>
+        <input type="number" min="0" step="0.01" class="spare-part-amt" data-part-name="${esc(part.name)}" value="${amt}" ${checked ? "" : "disabled"}>
+      </div>
+    `;
+  }).join("");
+
+  container.querySelectorAll(".spare-part-check").forEach(chk => {
+    chk.addEventListener("change", () => {
+      const amtInput = chk.closest(".part-row").querySelector(".spare-part-amt");
+      amtInput.disabled = !chk.checked;
+      if (chk.checked && Number(amtInput.value || 0) === 0 && Number(chk.dataset.defaultPrice || 0) > 0) {
+        amtInput.value = Number(chk.dataset.defaultPrice);
+      }
+      recalcSpareTotal();
+    });
+  });
+
+  container.querySelectorAll(".spare-part-amt").forEach(inp => inp.addEventListener("input", recalcSpareTotal));
+  recalcSpareTotal();
+}
+
+function recalcSpareTotal() {
+  const totalEl = document.getElementById("spareTotalAmount");
+  if (!totalEl) return;
+  let sum = 0;
+  document.querySelectorAll("#sparePartsChecklist .part-row").forEach(row => {
+    const chk = row.querySelector(".spare-part-check");
+    const amt = row.querySelector(".spare-part-amt");
+    if (chk?.checked) sum += Number(amt.value || 0);
+  });
+  totalEl.value = sum.toFixed(2);
+}
+
+function toggleSpareBuyerFields() {
+  const type = document.getElementById("spareBuyerType")?.value || "existing";
+  const existingBox = document.getElementById("existingCustomerSpareFields");
+  const walkInBox = document.getElementById("walkInSpareFields");
+  if (existingBox) existingBox.style.display = type === "existing" ? "flex" : "none";
+  if (walkInBox) walkInBox.style.display = type === "walkin" ? "flex" : "none";
+}
+
+document.getElementById("spareBuyerType")?.addEventListener("change", toggleSpareBuyerFields);
+
+document.getElementById("sparePartSearchInput")?.addEventListener("input", e => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll("#sparePartsChecklist .part-row").forEach(row => {
+    const name = (row.dataset.partName || "").toLowerCase();
+    row.style.display = !q || name.includes(q) ? "flex" : "none";
+  });
+});
+
+function openSpareSaleForm(editSaleId = "") {
+  const form = document.getElementById("spareSaleForm");
+  if (!form) return;
+  form.reset();
+  document.getElementById("spareEditId").value = "";
+  document.getElementById("spareFormTitle").textContent = "Record Spare Sale";
+  document.getElementById("spareDate").value = todayIso();
+  document.getElementById("sparePartSearchInput").value = "";
+
+  const cusSel = document.getElementById("spareCustomerSelect");
+  if (cusSel) {
+    cusSel.innerHTML = '<option value="">-- Select customer --</option>' +
+      state.customers.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.mobile1)})</option>`).join("");
+  }
+
+  if (editSaleId) {
+    const sale = (state.spareSales || []).find(s => s.id === editSaleId);
+    if (sale) {
+      document.getElementById("spareFormTitle").textContent = "Edit Spare Sale";
+      document.getElementById("spareEditId").value = sale.id;
+      document.getElementById("spareDate").value = toIsoDate(sale.date) || todayIso();
+      document.getElementById("spareBuyerType").value = sale.buyerType === "walkin" ? "walkin" : "existing";
+      if (cusSel && sale.customerId) cusSel.value = sale.customerId;
+      document.getElementById("spareWalkInName").value = sale.buyerType === "walkin" ? (sale.buyerName || "") : "";
+      document.getElementById("spareContact").value = sale.contact || "";
+      document.getElementById("spareNote").value = sale.note || "";
+      toggleSpareBuyerFields();
+      renderSparePartsChecklist(Array.isArray(sale.partsList) ? sale.partsList : []);
+      showPage("add-spare-sale");
+      return;
+    }
+  }
+
+  toggleSpareBuyerFields();
+  renderSparePartsChecklist([]);
+  showPage("add-spare-sale");
+}
+
+document.getElementById("openSpareSaleBtn")?.addEventListener("click", () => openSpareSaleForm(""));
+
+document.getElementById("spareSaleForm")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const buyerType = document.getElementById("spareBuyerType").value;
+  const customerId = buyerType === "existing" ? document.getElementById("spareCustomerSelect").value : "";
+  if (buyerType === "existing" && !customerId) {
+    await showCenterAlert("Please select an existing customer.", "Customer Required");
+    return;
+  }
+
+  const partsList = [];
+  document.querySelectorAll("#sparePartsChecklist .part-row").forEach(row => {
+    const chk = row.querySelector(".spare-part-check");
+    const amt = row.querySelector(".spare-part-amt");
+    if (chk?.checked) {
+      partsList.push({ name: chk.dataset.partName, amount: Number(amt.value || 0) });
+    }
+  });
+  if (!partsList.length) {
+    await showCenterAlert("Please select at least one spare part.", "Spare Part Required");
+    return;
+  }
+
+  const cusObj = customerId ? state.customers.find(c => c.id === customerId) : null;
+  const buyerName = buyerType === "existing"
+    ? (cusObj?.name || "Customer")
+    : (document.getElementById("spareWalkInName").value.trim() || "Walk-In Buyer");
+  const contact = document.getElementById("spareContact").value.trim() || (cusObj?.mobile1 || "");
+  const note = document.getElementById("spareNote").value.trim();
+  const totalAmount = partsList.reduce((acc, p) => acc + Number(p.amount || 0), 0);
+  const editId = document.getElementById("spareEditId").value;
+
+  const saleRecord = {
+    id: editId || ("SPR-" + Date.now().toString().slice(-6)),
+    date: formatDateDDMMYYYY(toIsoDate(document.getElementById("spareDate").value) || todayIso()),
+    buyerType,
+    customerId,
+    buyerName,
+    contact,
+    note,
+    partsList,
+    totalAmount,
+    createdAt: editId ? ((state.spareSales || []).find(s => s.id === editId)?.createdAt || Date.now()) : Date.now()
+  };
+
+  const prevSales = JSON.parse(JSON.stringify(state.spareSales || []));
+  if (!Array.isArray(state.spareSales)) state.spareSales = [];
+  if (editId) {
+    state.spareSales = state.spareSales.map(s => s.id === editId ? saleRecord : s);
+  } else {
+    state.spareSales.unshift(saleRecord);
+  }
+
+  if (!(await saveToFirebase())) {
+    state.spareSales = prevSales;
+    return;
+  }
+
+  showPage("history");
+  switchOperationsSubView("spare-sales");
+  renderAll();
+});
+
+async function deleteSpareSale(saleId) {
+  const confirmed = await showCenterConfirm("Delete this spare sale record?", "Delete Spare Sale", true);
+  if (!confirmed) return;
+  const prevSales = JSON.parse(JSON.stringify(state.spareSales || []));
+  state.spareSales = (state.spareSales || []).filter(s => s.id !== saleId);
+  if (!(await saveToFirebase())) {
+    state.spareSales = prevSales;
+    return;
+  }
   renderAll();
 }
 
@@ -1530,8 +1944,11 @@ async function updateVehicleFollowup(cusId, vIndex, field, value) {
   const c = state.customers.find(x => x.id === cusId);
   const v = c?.vehicles?.[vIndex];
   if (!v) return;
+  const prevVal = v[field];
   v[field] = value;
-  await saveToFirebase();
+  if (!(await saveToFirebase())) {
+    v[field] = prevVal;
+  }
 }
 
 function getFilteredServiceTrackingList() {
@@ -1634,6 +2051,7 @@ function renderAll() {
   try {
     syncBranchDropdowns();
     syncHistoryCustomerDropdown();
+    syncActiveTabHighlight();
 
     const allVehicles = [];
     state.customers.forEach(c => {
@@ -1713,10 +2131,10 @@ function renderAll() {
             <td>${esc(c.branch || "-")}</td>
             <td>${vHtml || "-"}</td>
             <td>
-              <div class="inline-actions">
+              <div class="action-row-single">
                 <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="openCustomerServiceHistory('${c.id}')">History</button>
                 <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="editCustomer('${c.id}')">Edit</button>
-                <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="deleteCustomer('${c.id}')">Delete</button>
+                <button type="button" class="btn-delete-red" onclick="deleteCustomer('${c.id}')">Delete</button>
               </div>
             </td>
           </tr>
@@ -1753,9 +2171,10 @@ function renderAll() {
             </td>
             <td><input type="text" value="${esc(vehicle.comments || "")}" placeholder="Call note..." onchange="updateVehicleFollowup('${customer.id}', ${vIndex}, 'comments', this.value)"></td>
             <td>
-              <div class="inline-actions">
+              <div class="action-row-single">
                 <button type="button" class="primary" style="padding:5px 9px; font-size:12px;" onclick="openNewServiceForm('${customer.id}', ${vIndex})">+ Service</button>
                 <button type="button" class="secondary" style="padding:5px 9px; font-size:12px;" onclick="openCustomerServiceHistory('${customer.id}', '${vehicle.id}')">History</button>
+                <button type="button" class="btn-delete-red" onclick="deleteCustomer('${customer.id}')">Delete</button>
               </div>
             </td>
           </tr>
@@ -1818,10 +2237,52 @@ function renderAll() {
             <td><strong>₹${total.toFixed(2)}</strong></td>
             <td>${esc(formatDateDDMMYYYY(s.nextServiceDate))}</td>
             <td>
-              <div class="inline-actions">
+              <div class="action-row-single">
                 <button type="button" class="primary" style="padding:4px 8px; font-size:12px;" onclick="openInvoiceModal('${s.id}')">Invoice</button>
                 <button type="button" class="secondary" style="padding:4px 8px; font-size:12px;" onclick="openNewServiceForm('${s.customerId}', 0, '${s.id}')">Edit</button>
-                <button type="button" class="secondary" style="padding:4px 8px; font-size:12px;" onclick="deleteServiceRecord('${s.id}')">Delete</button>
+                <button type="button" class="btn-delete-red" onclick="deleteServiceRecord('${s.id}')">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    const spareSaleRowsEl = document.getElementById("spareSaleRows");
+    if (spareSaleRowsEl) {
+      const sq = (document.getElementById("spareSaleSearch")?.value || "").trim().toLowerCase();
+      const buyerF = document.getElementById("spareBuyerFilter")?.value || "all";
+      const filteredSales = [...(state.spareSales || [])]
+        .sort((a, b) => compareDateStr(b.date, a.date) || (b.createdAt || 0) - (a.createdAt || 0))
+        .filter(sale => {
+          if (buyerF !== "all" && sale.buyerType !== buyerF) return false;
+          if (!sq) return true;
+          const partsText = (sale.partsList || []).map(p => p.name).join(" ");
+          return [sale.buyerName, sale.contact, sale.note, sale.buyerType, partsText].join(" ").toLowerCase().includes(sq);
+        });
+
+      const spareEmptyEl = document.getElementById("spareSaleEmpty");
+      if (spareEmptyEl) spareEmptyEl.style.display = filteredSales.length ? "none" : "block";
+
+      spareSaleRowsEl.innerHTML = filteredSales.map(sale => {
+        const typeBadge = sale.buyerType === "walkin"
+          ? '<span class="badge badge-upcoming">Walk-In</span>'
+          : '<span class="badge badge-ok">Customer</span>';
+        const partsHtml = (sale.partsList || []).map(p =>
+          `<div style="font-size:12px;">${esc(p.name)} (₹${Number(p.amount || 0).toFixed(2)})</div>`
+        ).join("");
+        return `
+          <tr>
+            <td>${esc(formatDateDDMMYYYY(sale.date))}</td>
+            <td>${typeBadge}</td>
+            <td><strong>${esc(sale.buyerName || "-")}</strong>${sale.contact ? `<br><span style="color:#667085; font-size:12px;">${esc(sale.contact)}</span>` : ""}</td>
+            <td>${esc(sale.note || "-")}</td>
+            <td>${partsHtml || "-"}</td>
+            <td><strong>₹${Number(sale.totalAmount || 0).toFixed(2)}</strong></td>
+            <td>
+              <div class="action-row-single">
+                <button type="button" class="secondary" style="padding:4px 8px; font-size:12px;" onclick="openSpareSaleForm('${sale.id}')">Edit</button>
+                <button type="button" class="btn-delete-red" onclick="deleteSpareSale('${sale.id}')">Delete</button>
               </div>
             </td>
           </tr>
@@ -1846,6 +2307,8 @@ document.getElementById("historyCustomerSelect")?.addEventListener("change", e =
 });
 document.getElementById("historySearch")?.addEventListener("input", renderAll);
 document.getElementById("historyTypeFilter")?.addEventListener("change", renderAll);
+document.getElementById("spareSaleSearch")?.addEventListener("input", renderAll);
+document.getElementById("spareBuyerFilter")?.addEventListener("change", renderAll);
 
 // --- CSV IMPORT & EXPORT / BACKUP ---
 function parseCsvLine(line, delimiter) {
@@ -1951,7 +2414,7 @@ document.getElementById("previewImport")?.addEventListener("click", () => {
 async function handleConfirmImport() {
   const validRows = currentPreview.filter(r => r.valid);
   if (!validRows.length) {
-    alert("No valid rows found to save.");
+    await showCenterAlert("No valid rows found to save.", "Nothing to Import");
     return;
   }
 
@@ -1960,7 +2423,11 @@ async function handleConfirmImport() {
     ? `Only ${validRows.length} valid record(s) will be saved (${invalidCount} invalid row(s) will be skipped). Do you want to continue?`
     : `Only ${validRows.length} valid record(s) will be saved. Do you want to continue?`;
 
-  if (!confirm(confirmText)) return;
+  const confirmed = await showCenterConfirm(confirmText, "Confirm Import");
+  if (!confirmed) return;
+
+  const prevCustomers = JSON.parse(JSON.stringify(state.customers));
+  const prevMasters = JSON.parse(JSON.stringify(state.masters));
 
   validRows.forEach(({ data }) => {
     const branchVal = data.branch ? addUniqueMasterString("branches", data.branch) : (state.masters.branches[0] || "");
@@ -2004,14 +2471,18 @@ async function handleConfirmImport() {
     }
   });
 
-  if (!(await saveToFirebase())) return;
+  if (!(await saveToFirebase())) {
+    state.customers = prevCustomers;
+    state.masters = prevMasters;
+    return;
+  }
 
   document.getElementById("csvFile").value = "";
   document.getElementById("mappingArea").hidden = true;
   document.getElementById("previewArea").hidden = true;
   currentPreview = [];
 
-  alert(`Successfully saved ${validRows.length} valid record(s).`);
+  await showCenterAlert(`Successfully saved ${validRows.length} valid record(s).`, "Import Complete");
   showPage("customers");
 }
 
@@ -2054,6 +2525,15 @@ document.getElementById("exportServicesCsv")?.addEventListener("click", () => {
   downloadFile("Showroom_Service_History.csv", toCsv(rows), "text/csv;charset=utf-8;");
 });
 
+document.getElementById("exportSpareSalesCsv")?.addEventListener("click", () => {
+  const rows = [["Sale ID", "Date", "Buyer Type", "Buyer Name", "Contact", "Vehicle / Note", "Spares & Amounts", "Total Amount"]];
+  (state.spareSales || []).forEach(sale => {
+    const partsText = (sale.partsList || []).map(p => `${p.name} (₹${Number(p.amount || 0).toFixed(2)})`).join("; ");
+    rows.push([sale.id, formatDateDDMMYYYY(sale.date), sale.buyerType || "", sale.buyerName || "", sale.contact || "", sale.note || "", partsText, Number(sale.totalAmount || 0).toFixed(2)]);
+  });
+  downloadFile("Showroom_Spare_Sales.csv", toCsv(rows), "text/csv;charset=utf-8;");
+});
+
 document.getElementById("downloadJsonBackup")?.addEventListener("click", () => {
   downloadFile("Showroom_Full_Backup.json", JSON.stringify(state, null, 2), "application/json");
 });
@@ -2064,14 +2544,19 @@ document.getElementById("restoreJsonFile")?.addEventListener("change", async e =
   try {
     const parsed = JSON.parse(await f.text());
     if (!Array.isArray(parsed.customers) || !Array.isArray(parsed.services)) throw new Error("Invalid format");
-    if (confirm("Replace current data in Firebase with this JSON backup?")) {
+    const confirmed = await showCenterConfirm("Replace current data in Firebase with this JSON backup?", "Restore JSON Backup", true);
+    if (confirmed) {
+      const prevState = JSON.parse(JSON.stringify(state));
       state = normalizeDatabasePayload(parsed);
-      if (!(await saveToFirebase())) return;
+      if (!(await saveToFirebase())) {
+        state = prevState;
+        return;
+      }
       renderAll();
-      alert("Backup restored to Firebase.");
+      await showCenterAlert("Backup restored to Firebase.", "Restore Complete");
     }
   } catch (err) {
-    alert("Invalid backup JSON file.");
+    await showCenterAlert("Invalid backup JSON file.", "Restore Error");
   }
   e.target.value = "";
 });
@@ -2088,6 +2573,9 @@ window.editCustomer = editCustomer;
 window.deleteCustomer = deleteCustomer;
 window.openNewServiceForm = openNewServiceForm;
 window.deleteServiceRecord = deleteServiceRecord;
+window.switchOperationsSubView = switchOperationsSubView;
+window.openSpareSaleForm = openSpareSaleForm;
+window.deleteSpareSale = deleteSpareSale;
 window.openInvoiceModal = openInvoiceModal;
 window.closeInvoiceModal = closeInvoiceModal;
 window.printInvoice = printInvoice;

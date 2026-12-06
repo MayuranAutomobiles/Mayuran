@@ -191,7 +191,7 @@
               </select>
             </label>
             <label>Odometer Reading (km)<input type="number" min="0" id="svcOdo" placeholder="Optional km reading"></label>
-            <label>Labour Charges (₹)<input type="number" min="0" step="0.01" id="svcLabour" value="0"></label>
+
             <label>Next Service Interval (Months)
               <select id="svcIntervalDropdown">
                 <option value="3" selected>3 Months (Default)</option>
@@ -225,8 +225,9 @@
             </div>
 
             <div id="partsChecklist" class="parts-checklist"></div>
-
+            
             <div class="form-grid-2" style="margin-top: 12px;">
+			<label>Labour Charges (₹)<input type="number" min="0" step="0.01" id="svcLabour" value="0"></label>
               <label>Total Parts Amount (₹)
                 <input type="number" min="0" step="0.01" id="svcPartsTotal" readonly style="background:#f9fafb; font-weight:600;">
               </label>

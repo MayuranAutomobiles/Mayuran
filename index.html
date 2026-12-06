@@ -17,6 +17,17 @@
     .icon-btn.confirm-logout:hover { background: #912018; }
     .row-actions { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
 
+    .action-row-single { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; white-space: nowrap; }
+    .btn-delete-red { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; font-size: 12px; border-radius: 7px; border: 1px solid #fecdca; background: #fef3f2; color: #b42318; font-weight: 600; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
+    .btn-delete-red:hover { background: #b42318; border-color: #b42318; color: #fff; }
+
+    .center-dialog-overlay { position: fixed; inset: 0; background: rgba(16, 24, 40, 0.48); display: none; align-items: center; justify-content: center; z-index: 2500; padding: 16px; }
+    .center-dialog-overlay.open { display: flex; }
+    .center-dialog-card { background: #fff; border: 1px solid #d0d5dd; border-radius: 12px; padding: 22px 24px; width: 100%; max-width: 440px; box-shadow: 0 12px 32px rgba(16, 24, 40, 0.22); }
+    .center-dialog-title { margin: 0 0 8px; font-size: 17px; color: #101828; }
+    .center-dialog-message { margin: 0 0 18px; font-size: 14px; line-height: 1.5; color: #344054; white-space: pre-line; }
+    .center-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
     .auth-card { max-width: 420px; margin: 44px auto; padding: 26px; background: #fff; border: 1px solid #d0d5dd; border-radius: 12px; box-shadow: 0 6px 18px rgba(16, 24, 40, 0.08); }
     .auth-card h2 { margin: 0 0 6px; }
     .auth-card p.auth-sub { margin: 0 0 18px; color: #667085; font-size: 13px; }
@@ -117,7 +128,7 @@
   <!-- MAIN APPLICATION VIEW -->
   <div id="app-section" style="display: none;">
     <nav class="tabs no-print" aria-label="Main navigation">
-      <button class="tab active" data-page="dashboard">Dashboard</button>
+      <button class="tab" data-page="dashboard">Dashboard</button>
       <button class="tab" data-page="customers">Customer database</button>
       <button class="tab" data-page="services">Service tracking</button>
       <button class="tab" data-page="history">Service &amp; spares</button>
