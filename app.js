@@ -235,41 +235,100 @@ async function logoutUser() {
     alert("Logout failed: " + error.message);
   }
 }
-
 const loginSection = document.getElementById("login-section");
 const appSection = document.getElementById("app-section");
 const authStatus = document.getElementById("auth-status");
 const loginForm = document.getElementById("login-form");
 const emailInput = document.getElementById("login-email");
 const passwordInput = document.getElementById("login-password");
+const togglePwBtn = document.getElementById("toggle-password-btn");
+const logoutControls = document.getElementById("logout-controls");
 const logoutBtn = document.getElementById("logout-btn");
+const confirmLogoutBtn = document.getElementById("confirm-logout-btn");
+
+if (togglePwBtn && passwordInput) {
+  togglePwBtn.addEventListener("click", () => {
+    const isHidden = passwordInput.type === "password";
+    passwordInput.type = isHidden ? "text" : "password";
+    togglePwBtn.title = isHidden ? "Hide password" : "Show password";
+    const openEye = document.getElementById("eye-icon-open");
+    const closedEye = document.getElementById("eye-icon-closed");
+    if (openEye) openEye.style.display = isHidden ? "none" : "inline";
+    if (closedEye) closedEye.style.display = isHidden ? "inline" : "none";
+  });
+}
+
+if (logoutBtn) {
+  logoutBtn.addEventListener("click", () => {
+    logoutConfirmArmed = !logoutConfirmArmed;
+    if (confirmLogoutBtn) {
+      confirmLogoutBtn.style.display = logoutConfirmArmed ? "inline-flex" : "none";
+    }
+  });
+}
+
+if (confirmLogoutBtn) {
+  confirmLogoutBtn.addEventListener("click", async () => {
+    await logoutUser();
+  });
+}
+
+document.addEventListener("click", e => {
+  if (logoutConfirmArmed && logoutControls && !logoutControls.contains(e.target)) {
+    resetLogoutConfirm();
+  }
+});
 
 onAuthStateChanged(auth, async (user) => {
+  const currentFile = document.body.dataset.pageFile || "index.html";
   if (user) {
-    if (authStatus) authStatus.textContent = "Signed in as: " + user.email + " · Loading Firebase data...";
+    resetLogoutConfirm();
+    setLoginError("");
+    if (authStatus) authStatus.textContent = user.email + " · Syncing...";
     if (loginSection) loginSection.style.display = "none";
     if (appSection) appSection.style.display = "block";
-    if (logoutBtn) logoutBtn.style.display = "inline-block";
+    if (logoutControls) logoutControls.style.display = "inline-flex";
 
     try {
       await loadFromFirebase();
-      if (authStatus) authStatus.textContent = "Signed in as: " + user.email;
-      resetCustomerForm();
-      document.getElementById("svcDate").value = todayIso();
+      if (authStatus) authStatus.textContent = user.email;
+
+      const hashPage = (window.location.hash || "").replace(/^#/, "");
+      const defaultPage = currentFile === "operations.html"
+        ? "history"
+        : (currentFile === "admin.html" ? "masters" : "dashboard");
+      const targetPage = hashPage && document.getElementById(hashPage) ? hashPage : defaultPage;
+      activatePageLocal(targetPage);
+
+      if (document.getElementById("customerForm")) resetCustomerForm();
+      const svcDateEl = document.getElementById("svcDate");
+      if (svcDateEl && !svcDateEl.value) svcDateEl.value = todayIso();
+      const svcIntervalEl = document.getElementById("svcIntervalDropdown");
+      if (svcIntervalEl && !svcIntervalEl.value) svcIntervalEl.value = "3";
+      const spareDateEl = document.getElementById("spareDate");
+      if (spareDateEl && !spareDateEl.value) spareDateEl.value = todayIso();
+      const spareBuyerEl = document.getElementById("spareBuyerType");
+      if (spareBuyerEl) syncSpareBuyerVisibility();
+
       renderAll();
     } catch (error) {
-      console.error("Error loading data from Firebase:", error);
-      if (authStatus) authStatus.textContent = "Signed in as: " + user.email + " (Firebase read error)";
-      alert("Failed to load data from Firebase: " + error.message);
+      console.error("Error loading data:", error);
+      if (authStatus) authStatus.textContent = user.email + " · Sync error";
+      alert("Failed to load data: " + error.message);
     }
   } else {
     state = createEmptyState();
     selectedHistoryCustomerId = "";
     selectedHistoryVehicleId = "";
-    if (authStatus) authStatus.textContent = "Please log in.";
+    resetLogoutConfirm();
+    if (currentFile !== "index.html") {
+      window.location.href = "index.html";
+      return;
+    }
+    if (authStatus) authStatus.textContent = "Signed out";
     if (loginSection) loginSection.style.display = "block";
     if (appSection) appSection.style.display = "none";
-    if (logoutBtn) logoutBtn.style.display = "none";
+    if (logoutControls) logoutControls.style.display = "none";
   }
 });
 
@@ -277,12 +336,6 @@ if (loginForm && emailInput && passwordInput) {
   loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     await loginUser(emailInput.value.trim(), passwordInput.value);
-  });
-}
-
-if (logoutBtn) {
-  logoutBtn.addEventListener("click", async () => {
-    await logoutUser();
   });
 }
 
@@ -738,6 +791,11 @@ function bindEnterKey(inputId, actionFn) {
     }
   });
 }
+
+document.getElementById("spareBuyerType")?.addEventListener("change", syncSpareBuyerVisibility);
+document.getElementById("sparePartSearchInput")?.addEventListener("input", applySparePartsSearchFilter);
+document.getElementById("openSpareSaleBtn")?.addEventListener("click", () => openSpareSaleForm(""));
+document.getElementById("openNewServiceFromHistory")?.addEventListener("click", () => openNewServiceForm(""));
 
 document.getElementById("addMasterBranchBtn").addEventListener("click", () => addMasterStringItem("branches", "masterBranchInput", "warn-masterBranch"));
 document.getElementById("masterBranchInput").addEventListener("input", () => { document.getElementById("warn-masterBranch").style.display = "none"; });
