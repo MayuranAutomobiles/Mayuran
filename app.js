@@ -1960,7 +1960,11 @@ function openSpareSaleForm(editSaleId = "") {
     cusSel.innerHTML = '<option value="">-- Select customer --</option>' +
       state.customers.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.mobile1)})</option>`).join("");
   }
-
+  const spareBranchSel = document.getElementById("spareBranch");
+  if (spareBranchSel) {
+    spareBranchSel.innerHTML = '<option value="">Select branch...</option>' +
+      state.masters.branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
+  }
   if (editSaleId) {
     const sale = (state.spareSales || []).find(s => s.id === editSaleId);
     if (sale) {
@@ -1970,6 +1974,7 @@ function openSpareSaleForm(editSaleId = "") {
       document.getElementById("spareBuyerType").value = sale.buyerType === "walkin" ? "walkin" : "existing";
       if (cusSel && sale.customerId) cusSel.value = sale.customerId;
       document.getElementById("spareWalkInName").value = sale.buyerType === "walkin" ? (sale.buyerName || "") : "";
+	        if (spareBranchSel) spareBranchSel.value = sale.buyerType === "walkin" ? (sale.branch || "") : "";
       document.getElementById("spareContact").value = sale.contact || "";
       document.getElementById("spareNote").value = sale.note || "";
       toggleSpareBuyerFields();
@@ -1994,6 +1999,11 @@ document.getElementById("spareSaleForm")?.addEventListener("submit", async e => 
     await showCenterAlert("Please select an existing customer.", "Customer Required");
     return;
   }
+    const walkInBranch = document.getElementById("spareBranch")?.value || "";
+  if (buyerType === "walkin" && !walkInBranch) {
+    await showCenterAlert("Please select a branch for the walk-in sale.", "Branch Required");
+    return;
+  }
 
   const partsList = getSelectedSparePartsFromForm();
   
@@ -2008,6 +2018,7 @@ document.getElementById("spareSaleForm")?.addEventListener("submit", async e => 
     : (document.getElementById("spareWalkInName").value.trim() || "Walk-In Buyer");
   const contact = document.getElementById("spareContact").value.trim() || (cusObj?.mobile1 || "");
   const note = document.getElementById("spareNote").value.trim();
+    const branch = buyerType === "existing" ? (cusObj?.branch || "") : walkInBranch;
   const totalAmount = partsList.reduce((acc, p) => acc + Number(p.amount || 0), 0);
   const editId = document.getElementById("spareEditId").value;
 
@@ -2019,6 +2030,7 @@ document.getElementById("spareSaleForm")?.addEventListener("submit", async e => 
     buyerName,
     contact,
     note,
+    branch,
     partsList,
     totalAmount,
     createdAt: editId ? ((state.spareSales || []).find(s => s.id === editId)?.createdAt || Date.now()) : Date.now()
@@ -2576,6 +2588,7 @@ function renderAll() {
     }
 
     renderMastersTab();
+    renderMonthlySummary();
   } catch (e) {
     console.error("Error rendering views:", e);
   }

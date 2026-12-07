@@ -148,6 +148,31 @@
           <article class="stat"><span>Branches</span><strong id="totalBranches">0</strong></article>
           <article class="stat"><span style="color:#b42318;">Service due / overdue</span><strong id="dashDueCount">0</strong></article>
         </div>
+		<section class="panel" id="monthlySummary">
+		  <div class="section-line">
+			<h3 style="margin:0;">Monthly summary</h3>
+			<label style="display:flex; align-items:center; gap:8px; margin:0;">Month
+			  <input type="month" id="summaryMonth">
+			</label>
+		  </div>
+		  <div class="stats" id="summaryCards"></div>
+
+		  <h3 style="margin-top:16px;">By branch</h3>
+		  <div class="table-wrap">
+			<table>
+			  <thead><tr><th>Branch</th><th>Spare sales</th><th>Service revenue</th><th>Total</th><th>Services</th></tr></thead>
+			  <tbody id="summaryBranchRows"></tbody>
+			</table>
+		  </div>
+
+		  <h3 style="margin-top:16px;">Top spares (pieces)</h3>
+		  <div class="table-wrap">
+			<table>
+			  <thead><tr><th>Part</th><th>Sold at counter</th><th>Used in services</th><th>Total pieces</th><th>Revenue</th></tr></thead>
+			  <tbody id="summaryPartRows"></tbody>
+			</table>
+		  </div>
+		</section>
         <section class="panel">
           <h3>Recently added vehicles</h3>
           <div class="table-wrap">
