@@ -57,6 +57,24 @@
     .warn-text { color: #b42318; font-size: 12px; margin-top: 2px; display: none; }
     .print-icon-btn { display: inline-flex; align-items: center; gap: 6px; }
     #trackingPrintSheet { display: none; }
+	
+	
+	.dash-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+.dash-head h3 { margin:0; }
+.dash-head p { margin:2px 0 0; font-size:13px; color:#667085; }
+.dash-controls { display:flex; align-items:center; gap:8px; }
+.dash-controls input[type="month"] { padding:7px 10px; border:1px solid #d0d5dd; border-radius:7px; font-size:14px; }
+.dash-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; margin-bottom:14px; }
+.dash-kpi { background:#fff; border:1px solid #eaecf0; border-left:4px solid var(--accent,#155eef); border-radius:10px; padding:14px 16px; }
+.dash-kpi .k-label { font-size:12px; color:#667085; font-weight:600; text-transform:uppercase; letter-spacing:.3px; }
+.dash-kpi .k-value { font-size:24px; font-weight:700; color:#101828; margin-top:4px; }
+.dash-kpi .k-sub { font-size:12px; color:#667085; margin-top:3px; }
+.dash-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; margin-bottom:14px; }
+.dash-card { background:#fff; border:1px solid #eaecf0; border-radius:10px; padding:14px 16px; min-width:0; }
+.dash-card h4 { margin:0 0 10px; font-size:14px; color:#344054; }
+.dash-chart { position:relative; height:240px; }
+.dash-empty { position:absolute; inset:0; display:none; align-items:center; justify-content:center; color:#98a2b3; font-size:13px; }
+.dash-error { display:none; margin-bottom:12px; padding:9px 12px; border:1px solid #fecdca; background:#fef3f2; color:#b42318; border-radius:8px; font-size:13px; }
 
     @media print {
       @page { size: A4 portrait; margin: 10mm; }
@@ -148,31 +166,50 @@
           <article class="stat"><span>Branches</span><strong id="totalBranches">0</strong></article>
           <article class="stat"><span style="color:#b42318;">Service due / overdue</span><strong id="dashDueCount">0</strong></article>
         </div>
-		<section class="panel" id="monthlySummary">
-		  <div class="section-line">
-			<h3 style="margin:0;">Monthly summary</h3>
-			<label style="display:flex; align-items:center; gap:8px; margin:0;">Month
-			  <input type="month" id="summaryMonth">
-			</label>
-		  </div>
-		  <div class="stats" id="summaryCards"></div>
+		
 
-		  <h3 style="margin-top:16px;">By branch</h3>
-		  <div class="table-wrap">
-			<table>
-			  <thead><tr><th>Branch</th><th>Spare sales</th><th>Service revenue</th><th>Total</th><th>Services</th></tr></thead>
-			  <tbody id="summaryBranchRows"></tbody>
-			</table>
-		  </div>
 
-		  <h3 style="margin-top:16px;">Top spares (pieces)</h3>
-		  <div class="table-wrap">
-			<table>
-			  <thead><tr><th>Part</th><th>Sold at counter</th><th>Used in services</th><th>Total pieces</th><th>Revenue</th></tr></thead>
-			  <tbody id="summaryPartRows"></tbody>
-			</table>
-		  </div>
-		</section>
+<section id="monthlySummary" style="margin-bottom:20px;">
+  <div class="dash-head">
+    <div>
+      <h3>Monthly summary</h3>
+      <p id="summaryRangeLabel">Revenue, services and spares for the selected month</p>
+    </div>
+    <div class="dash-controls">
+      <input type="month" id="summaryMonth" aria-label="Select month">
+      <button type="button" class="secondary" id="summaryThisMonthBtn" style="padding:7px 12px; font-size:13px;">This month</button>
+    </div>
+  </div>
+
+  <div id="summaryError" class="dash-error"></div>
+  <div class="dash-kpis" id="summaryCards"></div>
+
+  <div class="dash-grid">
+    <div class="dash-card"><h4>Revenue by branch</h4>
+      <div class="dash-chart"><canvas id="chartBranch"></canvas><div class="dash-empty">No data to show</div></div></div>
+    <div class="dash-card"><h4>Services by type</h4>
+      <div class="dash-chart"><canvas id="chartTypes"></canvas><div class="dash-empty">No data to show</div></div></div>
+    <div class="dash-card"><h4>Revenue, last 6 months</h4>
+      <div class="dash-chart"><canvas id="chartTrend"></canvas><div class="dash-empty">No data to show</div></div></div>
+    <div class="dash-card"><h4>Top 5 spares (pieces)</h4>
+      <div class="dash-chart"><canvas id="chartParts"></canvas><div class="dash-empty">No data to show</div></div></div>
+  </div>
+
+  <div class="dash-grid">
+    <div class="dash-card"><h4>By branch</h4>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Branch</th><th>Spare sales</th><th>Service revenue</th><th>Total</th><th>Services</th></tr></thead>
+        <tbody id="summaryBranchRows"></tbody>
+      </table></div></div>
+    <div class="dash-card"><h4>Top spares</h4>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Part</th><th>Sold at counter</th><th>Used in services</th><th>Total pieces</th><th>Revenue</th></tr></thead>
+        <tbody id="summaryPartRows"></tbody>
+      </table></div></div>
+  </div>
+</section>
+
+
         <section class="panel">
           <h3>Recently added vehicles</h3>
           <div class="table-wrap">
@@ -311,6 +348,7 @@
   </div>
 
   <footer class="no-print">Data is saved securely for Mayuran Automobiles.</footer>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.js"></script>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

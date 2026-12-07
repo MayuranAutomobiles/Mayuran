@@ -1928,12 +1928,24 @@ function recalcSpareTotal() {
   totalEl.value = sum.toFixed(2);
 }
 
+function populateSpareBranchDropdown() {
+  const sel = document.getElementById("spareBranch");
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">Select branch...</option>' +
+    state.masters.branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
+  if (state.masters.branches.includes(cur)) sel.value = cur;
+}
+
 function toggleSpareBuyerFields() {
   const type = document.getElementById("spareBuyerType")?.value || "existing";
   const existingBox = document.getElementById("existingCustomerSpareFields");
   const walkInBox = document.getElementById("walkInSpareFields");
+  const branchBox = document.getElementById("walkInBranchField");
   if (existingBox) existingBox.style.display = type === "existing" ? "flex" : "none";
   if (walkInBox) walkInBox.style.display = type === "walkin" ? "flex" : "none";
+  if (branchBox) branchBox.style.display = type === "walkin" ? "flex" : "none";
+  populateSpareBranchDropdown();
 }
 
 document.getElementById("spareBuyerType")?.addEventListener("change", toggleSpareBuyerFields);
@@ -1960,11 +1972,7 @@ function openSpareSaleForm(editSaleId = "") {
     cusSel.innerHTML = '<option value="">-- Select customer --</option>' +
       state.customers.map(c => `<option value="${esc(c.id)}">${esc(c.name)} (${esc(c.mobile1)})</option>`).join("");
   }
-  const spareBranchSel = document.getElementById("spareBranch");
-  if (spareBranchSel) {
-    spareBranchSel.innerHTML = '<option value="">Select branch...</option>' +
-      state.masters.branches.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
-  }
+
   if (editSaleId) {
     const sale = (state.spareSales || []).find(s => s.id === editSaleId);
     if (sale) {
@@ -1974,7 +1982,8 @@ function openSpareSaleForm(editSaleId = "") {
       document.getElementById("spareBuyerType").value = sale.buyerType === "walkin" ? "walkin" : "existing";
       if (cusSel && sale.customerId) cusSel.value = sale.customerId;
       document.getElementById("spareWalkInName").value = sale.buyerType === "walkin" ? (sale.buyerName || "") : "";
-	        if (spareBranchSel) spareBranchSel.value = sale.buyerType === "walkin" ? (sale.branch || "") : "";
+	        populateSpareBranchDropdown();
+      document.getElementById("spareBranch").value = sale.buyerType === "walkin" ? (sale.branch || "") : "";
       document.getElementById("spareContact").value = sale.contact || "";
       document.getElementById("spareNote").value = sale.note || "";
       toggleSpareBuyerFields();
@@ -2298,6 +2307,236 @@ function getSpareStatsForMonth(yyyyMm) {
     partCounts // e.g. { "Brake pad": 7, "Switch": 2 } = pieces sold
   };
 }
+
+const DASH_COLORS = ["#155eef", "#12b76a", "#f79009", "#7a5af8", "#ee46bc", "#06aed4", "#f04438", "#667085"];
+const dashCharts = {};
+
+function dashQty(p) { const q = Number(p && p.qty); return q > 0 ? q : 1; }
+
+function inMonth(dateStr, yyyyMm) {
+  return (toIsoDate(dateStr) || "").startsWith(yyyyMm);
+}
+
+function monthShift(yyyyMm, delta) {
+  const [y, mo] = yyyyMm.split("-").map(Number);
+  const d = new Date(y, mo - 1 + delta, 1);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+}
+
+function monthLabel(yyyyMm) {
+  const [y, mo] = yyyyMm.split("-").map(Number);
+  return new Date(y, mo - 1, 1).toLocaleString("en-IN", { month: "short", year: "2-digit" });
+}
+
+function getMonthSummary(yyyyMm) {
+  const custById = new Map(state.customers.map(c => [c.id, c]));
+  const branches = {};
+  const branchRow = name => (branches[name] = branches[name] || { spare: 0, service: 0, services: 0 });
+  const parts = {};
+  const partRow = name => (parts[name] = parts[name] || { counter: 0, service: 0, revenue: 0 });
+
+  const sales = (state.spareSales || []).filter(s => inMonth(s.date, yyyyMm));
+  const services = (state.services || []).filter(s => inMonth(s.date, yyyyMm));
+  const typeCounts = { "First Service": 0, "Paid Service": 0, "General Service": 0 };
+  let spareRevenue = 0, serviceRevenue = 0, piecesCounter = 0, piecesService = 0, walkInCount = 0;
+
+  sales.forEach(s => {
+    const amt = Number(s.totalAmount || 0);
+    spareRevenue += amt;
+    if (s.buyerType === "walkin") walkInCount++;
+    branchRow(s.branch || custById.get(s.customerId)?.branch || "Unassigned").spare += amt;
+    (s.partsList || []).forEach(p => {
+      const q = dashQty(p);
+      piecesCounter += q;
+      const row = partRow(p.name);
+      row.counter += q;
+      row.revenue += Number(p.amount || 0);
+    });
+  });
+
+  services.forEach(s => {
+    const amt = Number(s.totalAmount ?? ((s.partsTotal || 0) + (s.labour || 0)));
+    serviceRevenue += amt;
+    if (s.type in typeCounts) typeCounts[s.type]++;
+    const b = branchRow(custById.get(s.customerId)?.branch || "Unassigned");
+    b.service += amt;
+    b.services++;
+    (s.partsList || []).forEach(p => {
+      const q = dashQty(p);
+      piecesService += q;
+      const row = partRow(p.name);
+      row.service += q;
+      row.revenue += Number(p.amount || 0);
+    });
+  });
+
+  return {
+    spareRevenue, serviceRevenue, totalRevenue: spareRevenue + serviceRevenue,
+    salesCount: sales.length, walkInCount, servicesCount: services.length,
+    piecesCounter, piecesService, typeCounts,
+    generalShare: services.length ? (typeCounts["General Service"] / services.length) * 100 : 0,
+    branches, parts
+  };
+}
+
+function drawDashChart(id, config, hasData) {
+  const canvas = document.getElementById(id);
+  if (!canvas) return;
+  const msg = canvas.nextElementSibling;
+  if (dashCharts[id]) { dashCharts[id].destroy(); delete dashCharts[id]; }
+  if (typeof Chart === "undefined") {
+    canvas.style.display = "none";
+    if (msg) { msg.textContent = "Chart library did not load (check internet)"; msg.style.display = "flex"; }
+    return;
+  }
+  canvas.style.display = hasData ? "block" : "none";
+  if (msg) { msg.textContent = "No data to show"; msg.style.display = hasData ? "none" : "flex"; }
+  if (!hasData) return;
+  dashCharts[id] = new Chart(canvas, config);
+}
+
+function renderMonthlySummary() {
+  const monthEl = document.getElementById("summaryMonth");
+  const cardsEl = document.getElementById("summaryCards");
+  if (!monthEl || !cardsEl) return;
+  if (!document.getElementById("dashboard")?.classList.contains("active")) return;
+  const errEl = document.getElementById("summaryError");
+
+  try {
+    if (!monthEl.value) monthEl.value = todayIso().slice(0, 7);
+    const ym = monthEl.value;
+    const prevYm = monthShift(ym, -1);
+    const m = getMonthSummary(ym);
+    const prev = getMonthSummary(prevYm);
+    const inr = n => "₹" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+
+    const [yy, mm] = ym.split("-").map(Number);
+    const rangeEl = document.getElementById("summaryRangeLabel");
+    if (rangeEl) rangeEl.textContent = "Showing " + new Date(yy, mm - 1, 1).toLocaleString("en-IN", { month: "long", year: "numeric" });
+
+    let vsText = "No data for " + monthLabel(prevYm);
+    if (prev.totalRevenue > 0) {
+      const pct = ((m.totalRevenue - prev.totalRevenue) / prev.totalRevenue) * 100;
+      vsText = (pct >= 0 ? "▲ " : "▼ ") + Math.abs(pct).toFixed(0) + "% vs " + monthLabel(prevYm);
+    }
+
+    const kpi = (label, value, sub, accent) =>
+      `<article class="dash-kpi" style="--accent:${accent}"><div class="k-label">${esc(label)}</div><div class="k-value">${esc(value)}</div>${sub ? `<div class="k-sub">${esc(sub)}</div>` : ""}</article>`;
+
+    cardsEl.innerHTML = [
+      kpi("Total revenue", inr(m.totalRevenue), vsText, "#155eef"),
+      kpi("Spare sales", inr(m.spareRevenue), `${m.salesCount} sale(s): ${m.salesCount - m.walkInCount} customer, ${m.walkInCount} walk-in`, "#7a5af8"),
+      kpi("Service revenue", inr(m.serviceRevenue), `${m.servicesCount} service(s) done`, "#12b76a"),
+      kpi("Pieces sold", String(m.piecesCounter + m.piecesService), `${m.piecesCounter} at counter, ${m.piecesService} in services`, "#f79009"),
+      kpi("General service share", m.servicesCount ? m.generalShare.toFixed(0) + "%" : "-", "Repair visits out of all services", "#f04438")
+    ].join("");
+
+    const emptyRow = cols => `<tr><td colspan="${cols}" style="color:#667085;">No activity this month.</td></tr>`;
+
+    document.getElementById("summaryBranchRows").innerHTML = Object.entries(m.branches)
+      .sort((a, b) => (b[1].spare + b[1].service) - (a[1].spare + a[1].service))
+      .map(([name, r]) => `
+        <tr>
+          <td>${esc(name)}</td>
+          <td>${inr(r.spare)}</td>
+          <td>${inr(r.service)}</td>
+          <td><strong>${inr(r.spare + r.service)}</strong></td>
+          <td>${r.services}</td>
+        </tr>`).join("") || emptyRow(5);
+
+    const topParts = Object.entries(m.parts)
+      .sort((a, b) => (b[1].counter + b[1].service) - (a[1].counter + a[1].service));
+
+    document.getElementById("summaryPartRows").innerHTML = topParts.slice(0, 10)
+      .map(([name, r]) => `
+        <tr>
+          <td>${esc(name)}</td>
+          <td>${r.counter}</td>
+          <td>${r.service}</td>
+          <td><strong>${r.counter + r.service}</strong></td>
+          <td>${inr(r.revenue)}</td>
+        </tr>`).join("") || emptyRow(5);
+
+    // Chart 1: revenue by branch
+    const branchEntries = Object.entries(m.branches)
+      .map(([name, r]) => [name, r.spare + r.service])
+      .filter(([, total]) => total > 0)
+      .sort((a, b) => b[1] - a[1]);
+    drawDashChart("chartBranch", {
+      type: "doughnut",
+      data: { labels: branchEntries.map(e => e[0]), datasets: [{ data: branchEntries.map(e => e[1]), backgroundColor: DASH_COLORS, borderWidth: 2, borderColor: "#fff" }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: "62%",
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => `${c.label}: ${inr(c.parsed)}` } } }
+      }
+    }, branchEntries.length > 0);
+
+    // Chart 2: services by type
+    const tc = m.typeCounts;
+    const typeData = [tc["First Service"], tc["Paid Service"], tc["General Service"]];
+    drawDashChart("chartTypes", {
+      type: "doughnut",
+      data: { labels: ["First", "Paid", "General"], datasets: [{ data: typeData, backgroundColor: ["#155eef", "#12b76a", "#f79009"], borderWidth: 2, borderColor: "#fff" }] },
+      options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom" } } }
+    }, typeData.some(v => v > 0));
+
+    // Chart 3: last 6 months revenue
+    const months = [5, 4, 3, 2, 1, 0].map(i => monthShift(ym, -i));
+    const series = months.map(x => (x === ym ? m : getMonthSummary(x)));
+    drawDashChart("chartTrend", {
+      type: "bar",
+      data: {
+        labels: months.map(monthLabel),
+        datasets: [
+          { label: "Spares", data: series.map(s => s.spareRevenue), backgroundColor: "#155eef" },
+          { label: "Services", data: series.map(s => s.serviceRevenue), backgroundColor: "#12b76a" }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, grid: { display: false } },
+          y: { stacked: true, beginAtZero: true, ticks: { callback: v => "₹" + Number(v).toLocaleString("en-IN") } }
+        },
+        plugins: { legend: { position: "bottom" }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${inr(c.parsed.y)}` } } }
+      }
+    }, series.some(s => s.totalRevenue > 0));
+
+    // Chart 4: top 5 spares
+    const top5 = topParts.slice(0, 5);
+    drawDashChart("chartParts", {
+      type: "bar",
+      data: {
+        labels: top5.map(e => e[0]),
+        datasets: [
+          { label: "Sold at counter", data: top5.map(e => e[1].counter), backgroundColor: "#7a5af8" },
+          { label: "Used in services", data: top5.map(e => e[1].service), backgroundColor: "#f79009" }
+        ]
+      },
+      options: {
+        indexAxis: "y", responsive: true, maintainAspectRatio: false,
+        scales: { x: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }, y: { stacked: true, grid: { display: false } } },
+        plugins: { legend: { position: "bottom" } }
+      }
+    }, top5.length > 0);
+
+    if (errEl) errEl.style.display = "none";
+  } catch (e) {
+    console.error("Monthly summary error:", e);
+    if (errEl) { errEl.textContent = "Could not build the summary: " + e.message; errEl.style.display = "block"; }
+  }
+}
+
+(function initSummaryControls() {
+  const sm = document.getElementById("summaryMonth");
+  if (sm && !sm.value) sm.value = todayIso().slice(0, 7);
+  sm?.addEventListener("change", renderAll);
+  document.getElementById("summaryThisMonthBtn")?.addEventListener("click", () => {
+    const el = document.getElementById("summaryMonth");
+    if (el) el.value = todayIso().slice(0, 7);
+    renderAll();
+  });
+})();
 
 function renderAll() {
   try {
