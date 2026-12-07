@@ -1500,64 +1500,7 @@ function applyPartsSearchFilter() {
 
 document.getElementById("partSearchInput")?.addEventListener("input", applyPartsSearchFilter);
 
-function renderPartsChecklist(selectedParts = []) {
-  const container = document.getElementById("partsChecklist");
-  if (!container) return;
-  const selMap = new Map(selectedParts.map(p => [p.name.toLowerCase(), Number(p.amount ?? 0)]));
-  container.innerHTML = state.masters.parts.map(part => {
-    const isChecked = selMap.has(part.name.toLowerCase());
-    const amt = isChecked ? selMap.get(part.name.toLowerCase()) : Number(part.price || 0);
-    return `
-      <div class="part-row" data-part-name="${esc(part.name)}">
-        <label>
-          <input type="checkbox" class="part-check" data-part-name="${esc(part.name)}" data-default-price="${Number(part.price || 0)}" ${isChecked ? "checked" : ""}>
-          <span>${esc(part.name)}</span>
-        </label>
-        <input type="number" min="0" step="0.01" class="part-amt" data-part-name="${esc(part.name)}" value="${amt}" ${isChecked ? "" : "disabled"} title="Amount (₹)">
-      </div>
-    `;
-  }).join("");
 
-  container.querySelectorAll(".part-check").forEach(chk => {
-    chk.addEventListener("change", () => {
-      const row = chk.closest(".part-row");
-      const amtInput = row.querySelector(".part-amt");
-      if (chk.checked) {
-        amtInput.disabled = false;
-        if (Number(amtInput.value || 0) === 0 && Number(chk.dataset.defaultPrice || 0) > 0) {
-          amtInput.value = Number(chk.dataset.defaultPrice);
-        }
-      } else {
-        amtInput.disabled = true;
-      }
-      recalcServiceTotals();
-    });
-  });
-
-  container.querySelectorAll(".part-amt").forEach(inp => {
-    inp.addEventListener("input", recalcServiceTotals);
-  });
-
-  applyPartsSearchFilter();
-  recalcServiceTotals();
-}
-
-function recalcServiceTotals() {
-  const partsTotalEl = document.getElementById("svcPartsTotal");
-  const grandTotalEl = document.getElementById("svcGrandTotal");
-  if (!partsTotalEl || !grandTotalEl) return;
-  let partsSum = 0;
-  document.querySelectorAll("#partsChecklist .part-row").forEach(row => {
-    const chk = row.querySelector(".part-check");
-    const amt = row.querySelector(".part-amt");
-    if (chk && chk.checked) {
-      partsSum += Number(amt.value || 0);
-    }
-  });
-  const labour = Number(document.getElementById("svcLabour")?.value || 0);
-  partsTotalEl.value = partsSum.toFixed(2);
-  grandTotalEl.value = (partsSum + labour).toFixed(2);
-}
 
 document.getElementById("svcLabour")?.addEventListener("input", recalcServiceTotals);
 
@@ -1600,13 +1543,77 @@ document.getElementById("saveNewPartBtn")?.addEventListener("click", saveNewInli
 bindEnterKey("newPartName", saveNewInlinePart);
 bindEnterKey("newPartPrice", saveNewInlinePart);
 
+function renderPartsChecklist(selectedParts = []) {
+  const container = document.getElementById("partsChecklist");
+  if (!container) return;
+  const selMap = new Map(selectedParts.map(p => [p.name.toLowerCase(), p]));
+  container.innerHTML = state.masters.parts.map(part => {
+    const sel = selMap.get(part.name.toLowerCase());
+    const isChecked = Boolean(sel);
+    const qty = isChecked ? partQty(sel) : 1;
+    const price = isChecked ? partUnitPrice(sel) : Number(part.price || 0);
+    return `
+      <div class="part-row" data-part-name="${esc(part.name)}">
+        <label>
+          <input type="checkbox" class="part-check" data-part-name="${esc(part.name)}" data-default-price="${Number(part.price || 0)}" ${isChecked ? "checked" : ""}>
+          <span>${esc(part.name)}</span>
+        </label>
+        <input type="number" min="1" step="1" class="part-qty" value="${qty}" ${isChecked ? "" : "disabled"} title="Quantity">
+        <input type="number" min="0" step="0.01" class="part-amt" data-part-name="${esc(part.name)}" value="${price}" ${isChecked ? "" : "disabled"} title="Unit price (₹)">
+      </div>
+    `;
+  }).join("");
+
+  container.querySelectorAll(".part-check").forEach(chk => {
+    chk.addEventListener("change", () => {
+      const row = chk.closest(".part-row");
+      const amtInput = row.querySelector(".part-amt");
+      const qtyInput = row.querySelector(".part-qty");
+      amtInput.disabled = !chk.checked;
+      qtyInput.disabled = !chk.checked;
+      if (chk.checked) {
+        if (!Number(qtyInput.value)) qtyInput.value = 1;
+        if (Number(amtInput.value || 0) === 0 && Number(chk.dataset.defaultPrice || 0) > 0) {
+          amtInput.value = Number(chk.dataset.defaultPrice);
+        }
+      }
+      recalcServiceTotals();
+    });
+  });
+
+  container.querySelectorAll(".part-amt, .part-qty").forEach(inp => {
+    inp.addEventListener("input", recalcServiceTotals);
+  });
+
+  applyPartsSearchFilter();
+  recalcServiceTotals();
+}
+
+function recalcServiceTotals() {
+  const partsTotalEl = document.getElementById("svcPartsTotal");
+  const grandTotalEl = document.getElementById("svcGrandTotal");
+  if (!partsTotalEl || !grandTotalEl) return;
+  let partsSum = 0;
+  document.querySelectorAll("#partsChecklist .part-row").forEach(row => {
+    const chk = row.querySelector(".part-check");
+    if (chk && chk.checked) {
+      const qty = Math.max(1, Number(row.querySelector(".part-qty")?.value || 1));
+      partsSum += qty * Number(row.querySelector(".part-amt")?.value || 0);
+    }
+  });
+  const labour = Number(document.getElementById("svcLabour")?.value || 0);
+  partsTotalEl.value = partsSum.toFixed(2);
+  grandTotalEl.value = (partsSum + labour).toFixed(2);
+}
+
 function getSelectedPartsFromForm() {
   const selected = [];
   document.querySelectorAll("#partsChecklist .part-row").forEach(row => {
     const chk = row.querySelector(".part-check");
-    const amt = row.querySelector(".part-amt");
     if (chk && chk.checked) {
-      selected.push({ name: chk.dataset.partName, amount: Number(amt.value || 0) });
+      const qty = Math.max(1, Number(row.querySelector(".part-qty")?.value || 1));
+      const price = Number(row.querySelector(".part-amt")?.value || 0);
+      selected.push({ name: chk.dataset.partName, qty, price, amount: Number((qty * price).toFixed(2)) });
     }
   });
   return selected;
@@ -2243,6 +2250,31 @@ function syncHistoryCustomerDropdown() {
     state.customers.map(c => `<option value="${esc(c.id)}" ${c.id === selectedHistoryCustomerId ? "selected" : ""}>${esc(c.name)} (${esc(c.mobile1)})</option>`).join("");
 }
 
+
+function partQty(p) { const q = Number(p?.qty); return q > 0 ? q : 1; }
+function partUnitPrice(p) {
+  if (p?.price != null && p.price !== "") return Number(p.price) || 0;
+  return Number(p?.amount || 0) / partQty(p);
+}
+function formatPartLine(p) {
+  const q = partQty(p);
+  return `${p.name}${q > 1 ? " × " + q : ""} (₹${Number(p.amount || 0).toFixed(2)})`;
+}
+
+function getSpareStatsForMonth(yyyyMm) {
+  // yyyyMm like "2026-12"
+  const sales = (state.spareSales || []).filter(s => (toIsoDate(s.date) || "").startsWith(yyyyMm));
+  const partCounts = {};
+  sales.forEach(s => (s.partsList || []).forEach(p => {
+    partCounts[p.name] = (partCounts[p.name] || 0) + partQty(p);
+  }));
+  return {
+    salesCount: sales.length,
+    totalAmount: sales.reduce((sum, s) => sum + Number(s.totalAmount || 0), 0),
+    partCounts // e.g. { "Brake pad": 7, "Switch": 2 } = pieces sold
+  };
+}
+
 function renderAll() {
   try {
     syncBranchDropdowns();
@@ -2407,14 +2439,59 @@ function renderAll() {
           return hay.includes(hq);
         });
 
+      const showSpares = hType === "all" || hType === "Spare Sale";
+      const spareItems = showSpares
+        ? (state.spareSales || []).filter(sale => {
+            if (sale.buyerType !== "existing" || !sale.customerId) return false;
+            if (selectedHistoryCustomerId && sale.customerId !== selectedHistoryCustomerId) return false;
+            if (selectedHistoryVehicleId) return false;
+            if (!hq) return true;
+            const partsText = (sale.partsList || []).map(p => p.name).join(" ");
+            return [sale.buyerName, sale.contact, sale.note, partsText, "spare sale"].join(" ").toLowerCase().includes(hq);
+          })
+        : [];
+
+      const combined = [
+        ...filteredHistory.map(r => ({ kind: "service", rec: r })),
+        ...spareItems.map(r => ({ kind: "spare", rec: r }))
+      ].sort((a, b) => compareDateStr(b.rec.date, a.rec.date) || (b.rec.createdAt || 0) - (a.rec.createdAt || 0));
+
       const historyEmptyEl = document.getElementById("historyEmpty");
       if (historyEmptyEl) {
-        historyEmptyEl.style.display = filteredHistory.length ? "none" : "block";
+        historyEmptyEl.style.display = combined.length ? "none" : "block";
         historyEmptyEl.textContent = activeCus
-          ? `No service records found for ${activeCus.name} yet.`
+          ? `No service or spare records found for ${activeCus.name} yet.`
           : "Select a customer or add a service record to view service history.";
       }
-      historyRowsEl.innerHTML = filteredHistory.map(s => {
+
+      historyRowsEl.innerHTML = combined.map(({ kind, rec }) => {
+        if (kind === "spare") {
+          const sale = rec;
+          const walkBadge = sale.buyerType === "walkin" ? ' <span class="badge badge-upcoming">Walk-In</span>' : "";
+          const partsHtml = (sale.partsList || []).map(p =>
+            `<div style="font-size:12px;">${esc(p.name)} (₹${Number(p.amount || 0).toFixed(2)})</div>`
+          ).join("") || "-";
+          return `
+            <tr>
+              <td>${esc(formatDateDDMMYYYY(sale.date))}</td>
+              <td><strong>${esc(sale.buyerName || "-")}</strong>${walkBadge}${sale.contact ? `<br><span style="color:#667085; font-size:12px;">${esc(sale.contact)}</span>` : ""}</td>
+              <td>${esc(sale.note || "-")}</td>
+              <td><span class="badge badge-ok">Spare Sale</span></td>
+              <td>${partsHtml}</td>
+              <td>-</td>
+              <td><strong>₹${Number(sale.totalAmount || 0).toFixed(2)}</strong></td>
+              <td>-</td>
+              <td>
+                <div class="action-row-single">
+                  <button type="button" class="secondary" style="padding:4px 8px; font-size:12px;" onclick="openSpareSaleForm('${sale.id}')">Edit</button>
+                  <button type="button" class="btn-delete-red" onclick="deleteSpareSale('${sale.id}')">Delete</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }
+
+        const s = rec;
         const c = state.customers.find(x => x.id === s.customerId) || {};
         const v = (c.vehicles || []).find(x => x.id === s.vehicleId) || {};
         const partsHtml = (s.partsList || []).length
@@ -2431,7 +2508,7 @@ function renderAll() {
             <td>${partsHtml}</td>
             <td>₹${Number(s.labour || 0).toFixed(2)}</td>
             <td><strong>₹${total.toFixed(2)}</strong></td>
-                        <td>${isRegularService(s) ? esc(formatDateDDMMYYYY(s.nextServiceDate)) : "-"}</td>
+            <td>${isRegularService(s) ? esc(formatDateDDMMYYYY(s.nextServiceDate)) : "-"}</td>
             <td>
               <div class="action-row-single">
                 <button type="button" class="primary" style="padding:4px 8px; font-size:12px;" onclick="openInvoiceModal('${s.id}')">Invoice</button>
@@ -2779,3 +2856,6 @@ window.openInvoiceModal = openInvoiceModal;
 window.closeInvoiceModal = closeInvoiceModal;
 window.printInvoice = printInvoice;
 window.updateVehicleFollowup = updateVehicleFollowup;
+
+
+
