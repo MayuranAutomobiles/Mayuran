@@ -1865,48 +1865,66 @@ function switchOperationsSubView(viewName) {
   if (salesTab) salesTab.classList.toggle("active", isSales);
 }
 
+
 function renderSparePartsChecklist(selectedParts = []) {
   const container = document.getElementById("sparePartsChecklist");
   if (!container) return;
-  const selMap = new Map(selectedParts.map(p => [p.name.toLowerCase(), Number(p.amount ?? 0)]));
+  const selMap = new Map(selectedParts.map(p => [p.name.toLowerCase(), p]));
   container.innerHTML = state.masters.parts.map(part => {
-    const checked = selMap.has(part.name.toLowerCase());
-    const amt = checked ? selMap.get(part.name.toLowerCase()) : Number(part.price || 0);
+    const sel = selMap.get(part.name.toLowerCase());
+    const checked = Boolean(sel);
+    const qty = checked ? partQty(sel) : 1;
+    const price = checked ? partUnitPrice(sel) : Number(part.price || 0);
     return `
       <div class="part-row" data-part-name="${esc(part.name)}">
         <label>
           <input type="checkbox" class="spare-part-check" data-part-name="${esc(part.name)}" data-default-price="${Number(part.price || 0)}" ${checked ? "checked" : ""}>
           <span>${esc(part.name)}</span>
         </label>
-        <input type="number" min="0" step="0.01" class="spare-part-amt" data-part-name="${esc(part.name)}" value="${amt}" ${checked ? "" : "disabled"}>
+        <input type="number" min="1" step="1" class="spare-part-qty" value="${qty}" ${checked ? "" : "disabled"} title="Quantity">
+        <input type="number" min="0" step="0.01" class="spare-part-amt" data-part-name="${esc(part.name)}" value="${price}" ${checked ? "" : "disabled"} title="Unit price (₹)">
       </div>
     `;
   }).join("");
 
   container.querySelectorAll(".spare-part-check").forEach(chk => {
     chk.addEventListener("change", () => {
-      const amtInput = chk.closest(".part-row").querySelector(".spare-part-amt");
+      const row = chk.closest(".part-row");
+      const amtInput = row.querySelector(".spare-part-amt");
+      const qtyInput = row.querySelector(".spare-part-qty");
       amtInput.disabled = !chk.checked;
-      if (chk.checked && Number(amtInput.value || 0) === 0 && Number(chk.dataset.defaultPrice || 0) > 0) {
-        amtInput.value = Number(chk.dataset.defaultPrice);
+      qtyInput.disabled = !chk.checked;
+      if (chk.checked) {
+        if (!Number(qtyInput.value)) qtyInput.value = 1;
+        if (Number(amtInput.value || 0) === 0 && Number(chk.dataset.defaultPrice || 0) > 0) {
+          amtInput.value = Number(chk.dataset.defaultPrice);
+        }
       }
       recalcSpareTotal();
     });
   });
 
-  container.querySelectorAll(".spare-part-amt").forEach(inp => inp.addEventListener("input", recalcSpareTotal));
+  container.querySelectorAll(".spare-part-amt, .spare-part-qty").forEach(inp => inp.addEventListener("input", recalcSpareTotal));
   recalcSpareTotal();
+}
+
+function getSelectedSparePartsFromForm() {
+  const selected = [];
+  document.querySelectorAll("#sparePartsChecklist .part-row").forEach(row => {
+    const chk = row.querySelector(".spare-part-check");
+    if (chk?.checked) {
+      const qty = Math.max(1, Number(row.querySelector(".spare-part-qty")?.value || 1));
+      const price = Number(row.querySelector(".spare-part-amt")?.value || 0);
+      selected.push({ name: chk.dataset.partName, qty, price, amount: Number((qty * price).toFixed(2)) });
+    }
+  });
+  return selected;
 }
 
 function recalcSpareTotal() {
   const totalEl = document.getElementById("spareTotalAmount");
   if (!totalEl) return;
-  let sum = 0;
-  document.querySelectorAll("#sparePartsChecklist .part-row").forEach(row => {
-    const chk = row.querySelector(".spare-part-check");
-    const amt = row.querySelector(".spare-part-amt");
-    if (chk?.checked) sum += Number(amt.value || 0);
-  });
+  const sum = getSelectedSparePartsFromForm().reduce((acc, p) => acc + p.amount, 0);
   totalEl.value = sum.toFixed(2);
 }
 
@@ -1977,14 +1995,8 @@ document.getElementById("spareSaleForm")?.addEventListener("submit", async e => 
     return;
   }
 
-  const partsList = [];
-  document.querySelectorAll("#sparePartsChecklist .part-row").forEach(row => {
-    const chk = row.querySelector(".spare-part-check");
-    const amt = row.querySelector(".spare-part-amt");
-    if (chk?.checked) {
-      partsList.push({ name: chk.dataset.partName, amount: Number(amt.value || 0) });
-    }
-  });
+  const partsList = getSelectedSparePartsFromForm();
+  
   if (!partsList.length) {
     await showCenterAlert("Please select at least one spare part.", "Spare Part Required");
     return;
@@ -2062,7 +2074,7 @@ function openInvoiceModal(svcId) {
   const displayContact = getBranchContactNumber(c.branch, inv);
 
   const partsRows = (s.partsList || []).length
-    ? s.partsList.map(p => `<tr><td>${esc(p.name)}</td><td style="text-align:right;">₹${Number(p.amount || 0).toFixed(2)}</td></tr>`).join("")
+    ? s.partsList.map(p => `<tr><td>${esc(p.name)}${partQty(p) > 1 ? " × " + partQty(p) + " @ ₹" + partUnitPrice(p).toFixed(2) : ""}</td><td style="text-align:right;">₹${Number(p.amount || 0).toFixed(2)}</td></tr>`).join("")
     : `<tr><td colspan="2" style="color:#667085;">No parts replaced</td></tr>`;
 
   const vehicleDesc = [v.bikeModel, v.bikeVariant, v.bikeColor ? `(${v.bikeColor})` : ""].filter(Boolean).join(" ") || "-";
@@ -2469,7 +2481,7 @@ function renderAll() {
           const sale = rec;
           const walkBadge = sale.buyerType === "walkin" ? ' <span class="badge badge-upcoming">Walk-In</span>' : "";
           const partsHtml = (sale.partsList || []).map(p =>
-            `<div style="font-size:12px;">${esc(p.name)} (₹${Number(p.amount || 0).toFixed(2)})</div>`
+            `<div style="font-size:12px;">${esc(p.name)} ${esc(formatPartLine(p))}</div>`
           ).join("") || "-";
           return `
             <tr>
@@ -2791,7 +2803,7 @@ document.getElementById("exportServicesCsv")?.addEventListener("click", () => {
   const rows = [["Invoice / Service ID", "Date", "Customer Name", "Mobile 1", "Reg No", "Service Type", "Parts & Amounts", "Labour Charges", "Total Amount", "Next Due Date"]];
   state.services.forEach(s => {
     const c = state.customers.find(x => x.id === s.customerId) || {};
-    const partsText = (s.partsList || []).map(p => `${p.name} (₹${Number(p.amount || 0).toFixed(2)})`).join("; ");
+    const partsText = (s.partsList || []).map(formatPartLine).join("; ");
     const total = Number(s.totalAmount ?? ((s.partsTotal || 0) + (s.labour || 0)));
     rows.push([s.id, formatDateDDMMYYYY(s.date), c.name || "", c.mobile1 || "", s.regNo || "", s.type, partsText, s.labour, total.toFixed(2), formatDateDDMMYYYY(s.nextServiceDate)]);
   });
@@ -2801,7 +2813,7 @@ document.getElementById("exportServicesCsv")?.addEventListener("click", () => {
 document.getElementById("exportSpareSalesCsv")?.addEventListener("click", () => {
   const rows = [["Sale ID", "Date", "Buyer Type", "Buyer Name", "Contact", "Vehicle / Note", "Spares & Amounts", "Total Amount"]];
   (state.spareSales || []).forEach(sale => {
-    const partsText = (sale.partsList || []).map(p => `${p.name} (₹${Number(p.amount || 0).toFixed(2)})`).join("; ");
+        const partsText = (sale.partsList || []).map(formatPartLine).join("; ");
     rows.push([sale.id, formatDateDDMMYYYY(sale.date), sale.buyerType || "", sale.buyerName || "", sale.contact || "", sale.note || "", partsText, Number(sale.totalAmount || 0).toFixed(2)]);
   });
   downloadFile("Showroom_Spare_Sales.csv", toCsv(rows), "text/csv;charset=utf-8;");
